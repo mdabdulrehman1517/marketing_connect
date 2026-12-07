@@ -17,17 +17,22 @@ Modular monolithic marketing data integration platform (FastAPI + PostgreSQL 16 
 ## Quickstart (Backend & Tests)
 
 ```powershell
-# Start PostgreSQL 16 & Redis 7
-docker compose up -d
-
-# Install dependencies & run test suite
+# 1. Copy .env.example to .env and generate a persistent local encryption key once
+Copy-Item .env.example .env
 cd backend
 uv sync
+uv run python -c "from cryptography.fernet import Fernet; print('CREDENTIALS_MASTER_KEYS=' + Fernet.generate_key().decode())"
+# Paste that CREDENTIALS_MASTER_KEYS line into ..\.env
+
+# 2. Start PostgreSQL 16 & Redis 7
+cd ..
+docker compose up -d
+
+# 3. Run backend test suite
+cd backend
 uv run python -m pytest -v
 
-# Run database migrations
+# 4. Run database migrations & start FastAPI server
 uv run python -m alembic upgrade head
-
-# Start FastAPI server
 uv run python -m uvicorn app.main:app --reload
 ```

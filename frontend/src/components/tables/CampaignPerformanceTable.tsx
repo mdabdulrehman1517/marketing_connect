@@ -1,17 +1,14 @@
 import { useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
-import { formatCount, formatInr } from '../../services/analyticsService.ts';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronRight, Search } from 'lucide-react';
+import {
+  filterAndSortCampaigns,
+  formatCount,
+  formatInr,
+  type CampaignSortField,
+  type SortDirection,
+} from '../../services/analyticsService.ts';
 import type { AggregatedCampaignRow } from '../../types/marketing.ts';
 import { CampaignStatusBadge, ProviderMark } from '../ui/StatusBadge.tsx';
-
-type SortField =
-  | 'campaignName'
-  | 'status'
-  | 'spend'
-  | 'impressions'
-  | 'clicks'
-  | 'leads'
-  | 'costPerLead';
 
 interface CampaignPerformanceTableProps {
   campaigns: AggregatedCampaignRow[];
@@ -25,48 +22,30 @@ interface CampaignPerformanceTableProps {
 
 export function CampaignPerformanceTable({
   campaigns,
-  title = 'Campaign Performance',
-  subtitle = 'Normalized campaign delivery and lead efficiency (Demo dataset · Acme Digital)',
+  title = 'Campaign Results',
+  subtitle = 'Compare spend, leads, and cost per lead for each campaign',
   selectedCampaignId = null,
   onSelectCampaign,
   externalSearchQuery,
   onExternalSearchChange,
 }: CampaignPerformanceTableProps) {
   const [internalSearch, setInternalSearch] = useState('');
-  const [sortField, setSortField] = useState<SortField>('spend');
-  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
+  const [sortField, setSortField] = useState<CampaignSortField>('leads');
+  const [sortDir, setSortDir] = useState<SortDirection>('desc');
 
   const searchValue = externalSearchQuery !== undefined ? externalSearchQuery : internalSearch;
   const setSearchValue = onExternalSearchChange ?? setInternalSearch;
 
-  const filteredAndSorted = useMemo(() => {
-    const q = searchValue.trim().toLowerCase();
-    const filtered =
-      externalSearchQuery !== undefined || q === ''
-        ? campaigns
-        : campaigns.filter(
-            (c) =>
-              c.campaignName.toLowerCase().includes(q) ||
-              c.platformLabel.toLowerCase().includes(q) ||
-              c.objective.toLowerCase().includes(q),
-          );
-
-    return [...filtered].sort((a, b) => {
-      let cmp = 0;
-      if (sortField === 'campaignName') {
-        cmp = a.campaignName.localeCompare(b.campaignName);
-      } else if (sortField === 'status') {
-        cmp = a.status.localeCompare(b.status);
-      } else if (sortField === 'costPerLead') {
-        const aVal = a.costPerLead ?? Number.POSITIVE_INFINITY;
-        const bVal = b.costPerLead ?? Number.POSITIVE_INFINITY;
-        cmp = aVal - bVal;
-      } else {
-        cmp = a[sortField] - b[sortField];
-      }
-      return sortDir === 'asc' ? cmp : -cmp;
-    });
-  }, [campaigns, externalSearchQuery, searchValue, sortDir, sortField]);
+  const filteredAndSorted = useMemo(
+    () =>
+      filterAndSortCampaigns(
+        campaigns,
+        externalSearchQuery !== undefined ? '' : searchValue,
+        sortField,
+        sortDir,
+      ),
+    [campaigns, externalSearchQuery, searchValue, sortDir, sortField],
+  );
 
   const totals = useMemo(() => {
     const spend = filteredAndSorted.reduce((s, r) => s + r.spend, 0);
@@ -82,23 +61,28 @@ export function CampaignPerformanceTable({
     };
   }, [filteredAndSorted]);
 
-  const toggleSort = (field: SortField) => {
+  const toggleSort = (field: CampaignSortField) => {
     if (sortField === field) {
       setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
     } else {
       setSortField(field);
-      setSortDir(field === 'campaignName' ? 'asc' : 'desc');
+      setSortDir(field === 'campaignName' || field === 'costPerLead' ? 'asc' : 'desc');
     }
   };
 
-  const renderSortIcon = (field: SortField) => {
+  const getAriaSort = (field: CampaignSortField): 'ascending' | 'descending' | 'none' => {
+    if (sortField !== field) return 'none';
+    return sortDir === 'asc' ? 'ascending' : 'descending';
+  };
+
+  const renderSortIcon = (field: CampaignSortField) => {
     if (sortField !== field) {
-      return <ArrowUpDown size={12} color="var(--text-faint)" />;
+      return <ArrowUpDown size={12} color="var(--text-faint)" aria-hidden="true" />;
     }
     return sortDir === 'asc' ? (
-      <ArrowUp size={12} color="var(--accent-primary)" />
+      <ArrowUp size={12} color="var(--accent-primary)" aria-hidden="true" />
     ) : (
-      <ArrowDown size={12} color="var(--accent-primary)" />
+      <ArrowDown size={12} color="var(--accent-primary)" aria-hidden="true" />
     );
   };
 
@@ -111,25 +95,25 @@ export function CampaignPerformanceTable({
         </div>
 
         <div className="search-input-wrap">
-          <Search size={14} className="search-input-icon" />
+          <Search size={14} className="search-input-icon" aria-hidden="true" />
           <input
             type="search"
             className="search-input"
-            placeholder="Search campaigns..."
+            placeholder="Search by campaign name..."
             value={searchValue}
             onChange={(e) => setSearchValue(e.target.value)}
-            aria-label="Search campaigns"
+            aria-label="Search campaigns by name"
           />
         </div>
       </div>
 
       {filteredAndSorted.length === 0 ? (
         <div className="empty-state">
-          <div className="empty-state-title">No matching campaigns</div>
+          <div className="empty-state-title">No campaigns match your search</div>
           <div className="empty-state-desc">
             {campaigns.length === 0
-              ? 'No connected advertising account is currently selected. Connect Meta Ads (Demo) in Data Sources to view campaigns.'
-              : `No campaigns matched "${searchValue}". Clear the search filter to see all campaigns.`}
+              ? 'No ad account is currently selected. Connect Meta Ads (Demo) on the Data Sources screen to view campaigns.'
+              : `No campaign matched "${searchValue}". Clear the search box to show all campaigns.`}
           </div>
           {searchValue && (
             <button type="button" className="btn btn-sm" onClick={() => setSearchValue('')}>
@@ -142,7 +126,7 @@ export function CampaignPerformanceTable({
           <table className="data-table tabular-nums">
             <thead>
               <tr>
-                <th>
+                <th aria-sort={getAriaSort('campaignName')}>
                   <button
                     type="button"
                     className="th-sort-btn"
@@ -153,7 +137,7 @@ export function CampaignPerformanceTable({
                   </button>
                 </th>
                 <th>Platform</th>
-                <th>
+                <th aria-sort={getAriaSort('status')}>
                   <button
                     type="button"
                     className="th-sort-btn"
@@ -163,7 +147,7 @@ export function CampaignPerformanceTable({
                     {renderSortIcon('status')}
                   </button>
                 </th>
-                <th className="align-right">
+                <th className="align-right" aria-sort={getAriaSort('spend')}>
                   <button
                     type="button"
                     className="th-sort-btn"
@@ -173,7 +157,7 @@ export function CampaignPerformanceTable({
                     {renderSortIcon('spend')}
                   </button>
                 </th>
-                <th className="align-right">
+                <th className="align-right" aria-sort={getAriaSort('impressions')}>
                   <button
                     type="button"
                     className="th-sort-btn"
@@ -183,7 +167,7 @@ export function CampaignPerformanceTable({
                     {renderSortIcon('impressions')}
                   </button>
                 </th>
-                <th className="align-right">
+                <th className="align-right" aria-sort={getAriaSort('clicks')}>
                   <button
                     type="button"
                     className="th-sort-btn"
@@ -193,7 +177,7 @@ export function CampaignPerformanceTable({
                     {renderSortIcon('clicks')}
                   </button>
                 </th>
-                <th className="align-right">
+                <th className="align-right" aria-sort={getAriaSort('leads')}>
                   <button
                     type="button"
                     className="th-sort-btn"
@@ -203,16 +187,17 @@ export function CampaignPerformanceTable({
                     {renderSortIcon('leads')}
                   </button>
                 </th>
-                <th className="align-right">
+                <th className="align-right" aria-sort={getAriaSort('costPerLead')}>
                   <button
                     type="button"
                     className="th-sort-btn"
                     onClick={() => toggleSort('costPerLead')}
                   >
-                    <span>Cost Per Lead</span>
+                    <span>Cost per Lead</span>
                     {renderSortIcon('costPerLead')}
                   </button>
                 </th>
+                {onSelectCampaign && <th className="align-right">Details</th>}
               </tr>
             </thead>
             <tbody>
@@ -254,6 +239,23 @@ export function CampaignPerformanceTable({
                     <td className="align-right">
                       {row.costPerLead !== null ? formatInr(row.costPerLead, true) : '—'}
                     </td>
+                    {onSelectCampaign && (
+                      <td className="align-right">
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          style={{ height: 26, padding: '0 8px' }}
+                          aria-label={`Open details for ${row.campaignName}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSelectCampaign(row);
+                          }}
+                        >
+                          <span>View</span>
+                          <ChevronRight size={12} aria-hidden="true" />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 );
               })}
@@ -271,6 +273,7 @@ export function CampaignPerformanceTable({
                 <td className="align-right">
                   {totals.cpl !== null ? formatInr(totals.cpl, true) : '—'}
                 </td>
+                {onSelectCampaign && <td />}
               </tr>
             </tfoot>
           </table>

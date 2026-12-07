@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import {
   Area,
   AreaChart,
@@ -11,10 +11,10 @@ import {
   YAxis,
 } from 'recharts';
 import { Search, X } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y.ts';
 import {
   formatCount,
   formatInr,
-  formatPercent,
   queryCampaignDailySeries,
   queryWorkspaceAnalytics,
 } from '../services/analyticsService.ts';
@@ -61,6 +61,9 @@ export function CampaignAnalyticsPage({
     return analytics.campaigns.find((c) => c.campaignId === inspectedCampaignId) ?? null;
   }, [analytics.campaigns, inspectedCampaignId]);
 
+  const closeDrawer = useCallback(() => onInspectCampaignId(null), [onInspectCampaignId]);
+  const drawerRef = useDialogA11y<HTMLElement>(inspectedCampaign !== null, closeDrawer);
+
   const inspectedSeries = useMemo(() => {
     if (!inspectedCampaign) return [];
     return queryCampaignDailySeries(
@@ -78,18 +81,18 @@ export function CampaignAnalyticsPage({
         <div>
           <h1 className="page-heading">Campaign Analytics</h1>
           <p className="page-subtitle">
-            Compare campaign spend efficiency, lead generation volume, and daily pacing.
+            Compare your campaigns side by side and click any campaign to inspect its daily results.
           </p>
         </div>
-        <StatusBadge tone="info" label="Demo dataset · Acme Digital" showDot={false} />
+        <StatusBadge tone="info" label="Sample data · Acme Digital" showDot={false} />
       </div>
 
-      {/* Filter Bar: Date range, Platform, Status, Search */}
-      <div className="filter-bar" role="region" aria-label="Campaign analytics filters">
+      {/* Filters: Dates, Platform, Status, Search */}
+      <div className="filter-bar" role="region" aria-label="Filter campaigns">
         <div className="filter-group">
           <div className="filter-field">
             <label htmlFor="ca-date-from" className="filter-label">
-              Period
+              Dates
             </label>
             <input
               id="ca-date-from"
@@ -150,12 +153,13 @@ export function CampaignAnalyticsPage({
           </div>
 
           <div className="search-input-wrap">
-            <Search size={14} className="search-input-icon" />
+            <Search size={14} className="search-input-icon" aria-hidden="true" />
             <input
               type="search"
               className="search-input"
               style={{ height: 34, background: 'var(--bg-surface)' }}
-              placeholder="Search campaign or objective..."
+              placeholder="Search campaign name..."
+              aria-label="Search campaigns"
               value={filters.searchQuery ?? ''}
               onChange={(e) => onUpdateFilters({ searchQuery: e.target.value })}
             />
@@ -187,9 +191,9 @@ export function CampaignAnalyticsPage({
       {isDisconnected ? (
         <section className="surface-panel">
           <div className="empty-state">
-            <div className="empty-state-title">No connected advertising accounts</div>
+            <div className="empty-state-title">No ad accounts connected</div>
             <div className="empty-state-desc">
-              Connect a sample Meta Ads account on the Data Sources page to analyze campaigns.
+              Connect a sample Meta Ads account on the Data Sources screen to compare campaigns.
             </div>
             <button
               type="button"
@@ -202,129 +206,14 @@ export function CampaignAnalyticsPage({
         </section>
       ) : (
         <>
-          {/* Spend Trend & Leads Trend side by side */}
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))',
-              gap: 16,
-            }}
-          >
-            <section className="surface-panel">
-              <div className="panel-header">
-                <div>
-                  <h2 className="panel-title">Ad Spend Trend</h2>
-                  <p className="panel-subtitle">
-                    Total {formatInr(analytics.kpis.totalSpend)} across filtered campaigns
-                  </p>
-                </div>
-              </div>
-              <div className="panel-body">
-                <div style={{ width: '100%', height: 210 }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={analytics.dailyTrend}>
-                      <defs>
-                        <linearGradient id="caSpendGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.16} />
-                          <stop offset="95%" stopColor="#4f46e5" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eceef2" />
-                      <XAxis
-                        dataKey="label"
-                        tickLine={false}
-                        axisLine={{ stroke: '#e2e5ec' }}
-                        tick={{ fill: '#6b7280', fontSize: 11 }}
-                        minTickGap={24}
-                      />
-                      <YAxis
-                        tickLine={false}
-                        axisLine={false}
-                        width={52}
-                        tick={{ fill: '#6b7280', fontSize: 11 }}
-                        tickFormatter={(v: number) => `₹${(v / 1000).toFixed(1)}k`}
-                      />
-                      <Tooltip
-                        formatter={(val) => [formatInr(Number(val ?? 0)), 'Ad Spend']}
-                        labelFormatter={(lbl) => `${String(lbl)} 2026`}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="spend"
-                        stroke="#4f46e5"
-                        strokeWidth={2}
-                        fill="url(#caSpendGrad)"
-                        isAnimationActive={false}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-            </section>
-
-            <section className="surface-panel">
-              <div className="panel-header">
-                <div>
-                  <h2 className="panel-title">Leads Trend</h2>
-                  <p className="panel-subtitle">
-                    {formatCount(analytics.kpis.totalLeads)} leads · Avg CPL{' '}
-                    {analytics.kpis.costPerLead !== null
-                      ? formatInr(analytics.kpis.costPerLead, true)
-                      : '—'}
-                  </p>
-                </div>
-              </div>
-              <div className="panel-body">
-                <div style={{ width: '100%', height: 210 }}>
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={analytics.dailyTrend}>
-                      <defs>
-                        <linearGradient id="caLeadsGrad" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#0d9488" stopOpacity={0.16} />
-                          <stop offset="95%" stopColor="#0d9488" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#eceef2" />
-                      <XAxis
-                        dataKey="label"
-                        tickLine={false}
-                        axisLine={{ stroke: '#e2e5ec' }}
-                        tick={{ fill: '#6b7280', fontSize: 11 }}
-                        minTickGap={24}
-                      />
-                      <YAxis
-                        tickLine={false}
-                        axisLine={false}
-                        width={38}
-                        tick={{ fill: '#6b7280', fontSize: 11 }}
-                      />
-                      <Tooltip
-                        formatter={(val) => [formatCount(Number(val ?? 0)), 'Leads']}
-                        labelFormatter={(lbl) => `${String(lbl)} 2026`}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="leads"
-                        stroke="#0d9488"
-                        strokeWidth={2}
-                        fill="url(#caLeadsGrad)"
-                        isAnimationActive={false}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-            </section>
-          </div>
-
-          {/* Campaign Comparison Bar Chart */}
+          {/* Campaign Comparison — Focused & Easy to Read */}
           {analytics.campaigns.length > 0 && (
             <section className="surface-panel">
               <div className="panel-header">
                 <div>
-                  <h2 className="panel-title">Campaign Comparison — Leads vs. Cost Per Lead</h2>
+                  <h2 className="panel-title">Compare Campaigns — Leads &amp; Cost per Lead</h2>
                   <p className="panel-subtitle">
-                    Identify which campaigns generate the highest lead volume at the lowest unit cost
+                    Click any campaign card on the right to open its full details
                   </p>
                 </div>
               </div>
@@ -332,12 +221,12 @@ export function CampaignAnalyticsPage({
                 className="panel-body"
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'minmax(0, 1.4fr) minmax(260px, 1fr)',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
                   gap: 20,
                   alignItems: 'center',
                 }}
               >
-                <div style={{ width: '100%', height: 210 }}>
+                <div style={{ width: '100%', height: 220 }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart
                       data={analytics.campaigns}
@@ -357,19 +246,14 @@ export function CampaignAnalyticsPage({
                         tick={{ fill: '#6b7280', fontSize: 11.5 }}
                       />
                       <Tooltip
-                        formatter={(val, name) => [
-                          name === 'leads'
-                            ? `${formatCount(Number(val ?? 0))} leads`
-                            : `${formatCount(Number(val ?? 0))} conversions`,
-                          name === 'leads' ? 'Total Leads' : 'Qualified Conversions',
-                        ]}
+                        formatter={(val) => [`${formatCount(Number(val ?? 0))} leads`, 'Leads']}
                       />
-                      <Bar dataKey="leads" fill="#4f46e5" radius={[4, 4, 0, 0]} maxBarSize={48} />
                       <Bar
-                        dataKey="conversions"
-                        fill="#0d9488"
-                        radius={[4, 4, 0, 0]}
-                        maxBarSize={48}
+                        dataKey="leads"
+                        fill="#4f46e5"
+                        radius={[5, 5, 0, 0]}
+                        maxBarSize={52}
+                        isAnimationActive={false}
                       />
                     </BarChart>
                   </ResponsiveContainer>
@@ -386,7 +270,7 @@ export function CampaignAnalyticsPage({
                       onClick={() => onInspectCampaignId(c.campaignId)}
                       style={{
                         textAlign: 'left',
-                        padding: '10px 12px',
+                        padding: '11px 14px',
                         borderRadius: 'var(--radius-md)',
                         border: `1px solid ${
                           inspectedCampaignId === c.campaignId
@@ -404,12 +288,14 @@ export function CampaignAnalyticsPage({
                           display: 'flex',
                           justifyContent: 'space-between',
                           fontWeight: 600,
-                          fontSize: 13,
+                          fontSize: 13.5,
                         }}
                       >
                         <span>{c.campaignName}</span>
                         <span style={{ color: 'var(--accent-primary)' }}>
-                          CPL {c.costPerLead !== null ? formatInr(c.costPerLead, true) : '—'}
+                          {c.costPerLead !== null
+                            ? `${formatInr(c.costPerLead, true)} per lead`
+                            : '—'}
                         </span>
                       </div>
                       <div
@@ -418,13 +304,11 @@ export function CampaignAnalyticsPage({
                           justifyContent: 'space-between',
                           fontSize: 12,
                           color: 'var(--text-muted)',
-                          marginTop: 3,
+                          marginTop: 4,
                         }}
                       >
-                        <span>Spend {formatInr(c.spend)}</span>
-                        <span>
-                          {formatCount(c.leads)} leads · {formatCount(c.conversions)} conversions
-                        </span>
+                        <span>Spent {formatInr(c.spend)}</span>
+                        <span>{formatCount(c.leads)} leads received</span>
                       </div>
                     </button>
                   ))}
@@ -433,19 +317,19 @@ export function CampaignAnalyticsPage({
             </section>
           )}
 
-          {/* Campaign Performance Table (Click row to open detail drawer) */}
+          {/* Sortable Campaign Results Table */}
           <CampaignPerformanceTable
             campaigns={analytics.campaigns}
             selectedCampaignId={inspectedCampaignId}
             onSelectCampaign={(row) => onInspectCampaignId(row.campaignId)}
             externalSearchQuery={filters.searchQuery ?? ''}
             onExternalSearchChange={(q) => onUpdateFilters({ searchQuery: q })}
-            subtitle="Select any campaign row to open its full audience, budget, and daily performance breakdown"
+            subtitle="Sort by any column or click View to inspect daily numbers"
           />
         </>
       )}
 
-      {/* Slide-Over Campaign Detail Panel */}
+      {/* Accessible Slide-Over Campaign Details Drawer (Escape + Focus Trap) */}
       {inspectedCampaign && (
         <div
           className="drawer-backdrop"
@@ -453,10 +337,10 @@ export function CampaignAnalyticsPage({
           aria-modal="true"
           aria-labelledby="campaign-drawer-title"
           onClick={(e) => {
-            if (e.target === e.currentTarget) onInspectCampaignId(null);
+            if (e.target === e.currentTarget) closeDrawer();
           }}
         >
-          <aside className="drawer-panel">
+          <aside className="drawer-panel" ref={drawerRef} tabIndex={-1}>
             <div className="modal-header">
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
@@ -473,7 +357,7 @@ export function CampaignAnalyticsPage({
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={() => onInspectCampaignId(null)}
+                onClick={closeDrawer}
                 aria-label="Close campaign details"
               >
                 <X size={15} />
@@ -496,7 +380,7 @@ export function CampaignAnalyticsPage({
                     background: 'var(--bg-surface-subtle)',
                   }}
                 >
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Ad Spend</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Total Spend</div>
                   <div style={{ fontSize: 17, fontWeight: 600, marginTop: 2 }}>
                     {formatInr(inspectedCampaign.spend)}
                   </div>
@@ -509,7 +393,7 @@ export function CampaignAnalyticsPage({
                     background: 'var(--bg-surface-subtle)',
                   }}
                 >
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Leads</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Leads Received</div>
                   <div style={{ fontSize: 17, fontWeight: 600, marginTop: 2 }}>
                     {formatCount(inspectedCampaign.leads)}
                   </div>
@@ -522,7 +406,7 @@ export function CampaignAnalyticsPage({
                     background: 'var(--bg-surface-subtle)',
                   }}
                 >
-                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Cost Per Lead</div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>Cost per Lead</div>
                   <div style={{ fontSize: 17, fontWeight: 600, marginTop: 2 }}>
                     {inspectedCampaign.costPerLead !== null
                       ? formatInr(inspectedCampaign.costPerLead, true)
@@ -538,29 +422,25 @@ export function CampaignAnalyticsPage({
                   borderRadius: 'var(--radius-md)',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: 8,
+                  gap: 9,
                   fontSize: 12.5,
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Business Objective</span>
+                  <span style={{ color: 'var(--text-muted)' }}>Campaign goal</span>
                   <strong>{inspectedCampaign.objective}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Daily Budget Target</span>
+                  <span style={{ color: 'var(--text-muted)' }}>Daily budget</span>
                   <strong>{formatInr(inspectedCampaign.dailyBudgetInr)} / day</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Impressions / Clicks</span>
-                  <strong>
-                    {formatCount(inspectedCampaign.impressions)} /{' '}
-                    {formatCount(inspectedCampaign.clicks)} (
-                    {formatPercent(inspectedCampaign.ctrPercent)} CTR)
-                  </strong>
+                  <span style={{ color: 'var(--text-muted)' }}>Times shown (Impressions)</span>
+                  <strong>{formatCount(inspectedCampaign.impressions)}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Qualified Conversions</span>
-                  <strong>{formatCount(inspectedCampaign.conversions)}</strong>
+                  <span style={{ color: 'var(--text-muted)' }}>Clicks on ads</span>
+                  <strong>{formatCount(inspectedCampaign.clicks)}</strong>
                 </div>
                 <div
                   style={{
@@ -570,13 +450,13 @@ export function CampaignAnalyticsPage({
                   }}
                 >
                   <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 2 }}>
-                    Audience Summary
+                    Who sees these ads
                   </div>
                   {inspectedCampaign.audienceSummary}
                 </div>
                 <div style={{ color: 'var(--text-secondary)' }}>
                   <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginBottom: 2 }}>
-                    Active Placements
+                    Where ads appear
                   </div>
                   {inspectedCampaign.placements}
                 </div>
@@ -591,7 +471,7 @@ export function CampaignAnalyticsPage({
                     color: 'var(--text-primary)',
                   }}
                 >
-                  Daily Lead Delivery ({filters.dateFrom} to {filters.dateTo})
+                  Daily Leads Received ({filters.dateFrom} to {filters.dateTo})
                 </div>
                 <div
                   style={{
@@ -627,6 +507,7 @@ export function CampaignAnalyticsPage({
                         stroke="#0d9488"
                         strokeWidth={2}
                         fill="#ccfbf1"
+                        isAnimationActive={false}
                       />
                     </AreaChart>
                   </ResponsiveContainer>
@@ -639,18 +520,14 @@ export function CampaignAnalyticsPage({
                 type="button"
                 className="btn"
                 onClick={() => {
-                  onInspectCampaignId(null);
+                  closeDrawer();
                   onNavigate('destinations');
                 }}
               >
-                Export to Google Sheets
+                Send to Google Sheets
               </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => onInspectCampaignId(null)}
-              >
-                Done
+              <button type="button" className="btn btn-primary" onClick={closeDrawer}>
+                Close
               </button>
             </div>
           </aside>

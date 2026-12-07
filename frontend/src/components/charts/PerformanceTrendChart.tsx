@@ -43,7 +43,7 @@ function TrendTooltip({ active, payload }: CustomTooltipProps) {
         <strong style={{ color: 'var(--accent-primary)' }}>{formatInr(point.spend)}</strong>
       </div>
       <div className="chart-tooltip-row">
-        <span style={{ color: 'var(--text-muted)' }}>Leads</span>
+        <span style={{ color: 'var(--text-muted)' }}>Leads received</span>
         <strong style={{ color: 'var(--accent-secondary)' }}>{formatCount(point.leads)}</strong>
       </div>
       <div className="chart-tooltip-row">
@@ -51,7 +51,7 @@ function TrendTooltip({ active, payload }: CustomTooltipProps) {
         <span>{formatCount(point.clicks)}</span>
       </div>
       <div className="chart-tooltip-row">
-        <span style={{ color: 'var(--text-muted)' }}>Daily CPL</span>
+        <span style={{ color: 'var(--text-muted)' }}>Cost per lead</span>
         <span>{point.costPerLead !== null ? formatInr(point.costPerLead, true) : '—'}</span>
       </div>
     </div>
@@ -60,8 +60,8 @@ function TrendTooltip({ active, payload }: CustomTooltipProps) {
 
 export function PerformanceTrendChart({
   data,
-  title = 'Performance Trend',
-  subtitle = 'Daily advertising spend and lead volume across selected period',
+  title = 'Campaign Results Over Time',
+  subtitle = 'See how much you spent and how many leads came in each day',
 }: PerformanceTrendChartProps) {
   const [mode, setMode] = useState<TrendViewMode>('combined');
 
@@ -73,7 +73,7 @@ export function PerformanceTrendChart({
           <p className="panel-subtitle">{subtitle}</p>
         </div>
 
-        <div className="segmented-control" role="tablist" aria-label="Chart metric selector">
+        <div className="segmented-control" role="tablist" aria-label="Choose chart view">
           <button
             type="button"
             role="tab"
@@ -107,23 +107,23 @@ export function PerformanceTrendChart({
       <div className="panel-body">
         {data.length === 0 ? (
           <div className="empty-state" style={{ padding: '48px 16px' }}>
-            <div className="empty-state-title">No daily performance records in view</div>
+            <div className="empty-state-title">No daily results for these filters</div>
             <div className="empty-state-desc">
-              Connect a demo Meta Ads account or broaden your date filter to inspect daily trends.
+              Connect a sample Meta Ads account or widen your date range to see daily trends.
             </div>
           </div>
         ) : (
           <>
-            <div style={{ width: '100%', height: 268 }}>
+            <div style={{ width: '100%', height: 264 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={data} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="spendAreaFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.16} />
+                      <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.15} />
                       <stop offset="95%" stopColor="#4f46e5" stopOpacity={0.0} />
                     </linearGradient>
                     <linearGradient id="leadsAreaFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0d9488" stopOpacity={0.15} />
+                      <stop offset="5%" stopColor="#0d9488" stopOpacity={0.14} />
                       <stop offset="95%" stopColor="#0d9488" stopOpacity={0.0} />
                     </linearGradient>
                   </defs>
@@ -207,7 +207,7 @@ export function PerformanceTrendChart({
                       background: 'var(--accent-primary)',
                     }}
                   />
-                  Ad Spend (INR)
+                  Ad Spend (₹)
                 </span>
               )}
               {(mode === 'combined' || mode === 'leads') && (
@@ -220,7 +220,7 @@ export function PerformanceTrendChart({
                       background: 'var(--accent-secondary)',
                     }}
                   />
-                  Leads Generated
+                  Leads Received
                 </span>
               )}
             </div>

@@ -526,14 +526,48 @@
   background: var(--status-neutral-dot);
 }
 
-/* KPI Strip — Contiguous enterprise metric strip */
+/* KPI Strip — Contiguous 5-metric business strip */
 .kpi-strip {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   background: var(--bg-surface);
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
   overflow: hidden;
+}
+
+.summary-callout {
+  padding: 13px 18px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  border-left: 3px solid var(--accent-primary);
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+.summary-callout strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.refresh-feedback-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--status-info-bg);
+  border: 1px solid var(--status-info-border);
+  color: var(--status-info-fg);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .kpi-cell {
@@ -978,7 +1012,7 @@
 }
 
 /* Responsive Breakpoints */
-@media (max-width: 1280px) {
+@media (max-width: 1200px) {
   .kpi-strip {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

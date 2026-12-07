@@ -25,8 +25,8 @@ interface AppShellProps {
   dateFrom: string;
   dateTo: string;
   onDateRangeChange: (dateFrom: string, dateTo: string) => void;
-  onRefreshData: () => void;
-  lastRefreshedTime: string;
+  onRefreshSampleData: () => void;
+  refreshNotice: string | null;
   children: ReactNode;
 }
 
@@ -47,17 +47,17 @@ export function AppShell({
   dateFrom,
   dateTo,
   onDateRangeChange,
-  onRefreshData,
-  lastRefreshedTime,
+  onRefreshSampleData,
+  refreshNotice,
   children,
 }: AppShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isSpinning, setIsSpinning] = useState(false);
 
   const currentNav =
     NAVIGATION_ITEMS.find((item) => item.id === activePage) ?? NAVIGATION_ITEMS[0];
   const showDateSelectorInTopbar =
-    activePage === 'overview' || activePage === 'campaigns' || activePage === 'reports';
+    activePage === 'overview' || activePage === 'campaigns';
 
   const activePreset =
     DATE_RANGE_PRESETS.find((p) => p.dateFrom === dateFrom && p.dateTo === dateTo)?.id ??
@@ -69,9 +69,9 @@ export function AppShell({
   };
 
   const handleRefreshClick = () => {
-    setIsRefreshing(true);
-    onRefreshData();
-    window.setTimeout(() => setIsRefreshing(false), 320);
+    setIsSpinning(true);
+    onRefreshSampleData();
+    window.setTimeout(() => setIsSpinning(false), 280);
   };
 
   const workspaceItems = NAVIGATION_ITEMS.filter((item) => item.section === 'WORKSPACE');
@@ -87,10 +87,15 @@ export function AppShell({
         />
       )}
 
-      <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`} aria-label="Primary Sidebar">
+      <aside
+        className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}
+        aria-label="Main navigation"
+      >
         <div className="sidebar-brand-row">
           <div className="brand-mark">
-            <span className="brand-logo-box">F</span>
+            <span className="brand-logo-box" aria-hidden="true">
+              F
+            </span>
             <span className="brand-title">FlipHQ</span>
             <span className="brand-stage-tag">DEMO</span>
           </div>
@@ -99,7 +104,7 @@ export function AppShell({
               type="button"
               className="btn btn-sm"
               onClick={() => setMobileOpen(false)}
-              aria-label="Close navigation"
+              aria-label="Close navigation menu"
             >
               <X size={15} />
             </button>
@@ -110,18 +115,20 @@ export function AppShell({
           type="button"
           className="workspace-switcher"
           onClick={() => handleSelectNav('sources')}
-          title="Manage workspace ad accounts"
+          aria-label={`Workspace ${DEMO_WORKSPACE.organizationName}. Click to manage connected ad accounts.`}
         >
-          <span className="workspace-avatar">AD</span>
+          <span className="workspace-avatar" aria-hidden="true">
+            AD
+          </span>
           <span className="workspace-meta">
             <div className="workspace-name">{DEMO_WORKSPACE.organizationName}</div>
             <div className="workspace-sub">
               {metaConnectionMode === 'disconnected' || selectedAccountCount === 0
-                ? 'No active ad account'
-                : `${selectedAccountCount} demo ${selectedAccountCount === 1 ? 'account' : 'accounts'} · INR`}
+                ? 'No account connected'
+                : `${selectedAccountCount} sample ${selectedAccountCount === 1 ? 'account' : 'accounts'} · INR`}
             </div>
           </span>
-          <ChevronsUpDown size={14} color="var(--text-faint)" />
+          <ChevronsUpDown size={14} color="var(--text-faint)" aria-hidden="true" />
         </button>
 
         <nav className="sidebar-nav">
@@ -136,15 +143,18 @@ export function AppShell({
                     <button
                       type="button"
                       className={`nav-item-btn ${isActive ? 'active' : ''}`}
+                      aria-current={isActive ? 'page' : undefined}
                       onClick={() => handleSelectNav(item.id)}
                     >
                       <span className="nav-item-left">
-                        <Icon size={16} strokeWidth={isActive ? 2.2 : 1.85} />
+                        <Icon size={16} strokeWidth={isActive ? 2.2 : 1.85} aria-hidden="true" />
                         <span>{item.label}</span>
                       </span>
                       {item.id === 'sources' && (
                         <span className="nav-count-pill">
-                          {metaConnectionMode === 'disconnected' ? '0/4' : '1/4'}
+                          {metaConnectionMode === 'disconnected' || selectedAccountCount === 0
+                            ? '0/4'
+                            : '1/4'}
                         </span>
                       )}
                       {item.id === 'destinations' && (
@@ -168,10 +178,11 @@ export function AppShell({
                     <button
                       type="button"
                       className={`nav-item-btn ${isActive ? 'active' : ''}`}
+                      aria-current={isActive ? 'page' : undefined}
                       onClick={() => handleSelectNav(item.id)}
                     >
                       <span className="nav-item-left">
-                        <Icon size={16} strokeWidth={isActive ? 2.2 : 1.85} />
+                        <Icon size={16} strokeWidth={isActive ? 2.2 : 1.85} aria-hidden="true" />
                         <span>{item.label}</span>
                       </span>
                     </button>
@@ -183,7 +194,9 @@ export function AppShell({
         </nav>
 
         <div className="sidebar-footer">
-          <span className="user-avatar">{DEMO_WORKSPACE.currentUser.initials}</span>
+          <span className="user-avatar" aria-hidden="true">
+            {DEMO_WORKSPACE.currentUser.initials}
+          </span>
           <div className="user-meta">
             <div className="user-name">{DEMO_WORKSPACE.currentUser.name}</div>
             <div className="user-role">{DEMO_WORKSPACE.currentUser.role}</div>
@@ -198,7 +211,7 @@ export function AppShell({
               type="button"
               className="mobile-menu-btn"
               onClick={() => setMobileOpen(true)}
-              aria-label="Open navigation"
+              aria-label="Open navigation menu"
             >
               <Menu size={17} />
             </button>
@@ -210,15 +223,21 @@ export function AppShell({
           </div>
 
           <div className="topbar-right">
+            {refreshNotice && (
+              <span className="refresh-feedback-pill" role="status" aria-live="polite">
+                {refreshNotice}
+              </span>
+            )}
+
             <ConnectionStatusBadge
               mode={selectedAccountCount > 0 ? metaConnectionMode : 'disconnected'}
             />
 
             {showDateSelectorInTopbar && (
               <div className="filter-field topbar-date-preset">
-                <Calendar size={14} color="var(--text-muted)" />
+                <Calendar size={14} color="var(--text-muted)" aria-hidden="true" />
                 <select
-                  aria-label="Reporting date range preset"
+                  aria-label="Quick date range"
                   className="select-control"
                   style={{ height: 30, fontSize: 12.5 }}
                   value={activePreset}
@@ -236,7 +255,7 @@ export function AppShell({
                   ))}
                   {activePreset === 'custom' && (
                     <option value="custom">
-                      {dateFrom} to {dateTo} (Custom)
+                      {dateFrom} to {dateTo}
                     </option>
                   )}
                 </select>
@@ -247,16 +266,17 @@ export function AppShell({
               type="button"
               className="btn btn-sm"
               onClick={handleRefreshClick}
-              title={`Demo data snapshot refreshed at ${lastRefreshedTime}`}
+              aria-label="Refresh sample data"
             >
               <RefreshCw
                 size={13}
+                aria-hidden="true"
                 style={{
-                  transition: 'transform 0.3s ease',
-                  transform: isRefreshing ? 'rotate(180deg)' : 'none',
+                  transition: 'transform 0.25s ease',
+                  transform: isSpinning ? 'rotate(180deg)' : 'none',
                 }}
               />
-              <span>Refresh</span>
+              <span>Refresh sample</span>
             </button>
           </div>
         </header>

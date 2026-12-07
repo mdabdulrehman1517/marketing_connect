@@ -15,6 +15,17 @@ import type {
   PlatformBreakdownRow,
 } from '../types/marketing.ts';
 
+export type CampaignSortField =
+  | 'campaignName'
+  | 'status'
+  | 'spend'
+  | 'impressions'
+  | 'clicks'
+  | 'leads'
+  | 'costPerLead';
+
+export type SortDirection = 'asc' | 'desc';
+
 const inrWholeFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: 'INR',
@@ -50,9 +61,69 @@ export function formatPercent(value: number | null, digits: number = 2): string 
 
 export function formatShortDate(isoDate: string): string {
   const [, month, day] = isoDate.split('-');
-  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthNames = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
   const monthIdx = Number(month) - 1;
   return `${Number(day)} ${monthNames[monthIdx] ?? month}`;
+}
+
+export function filterAndSortCampaigns(
+  campaigns: readonly AggregatedCampaignRow[],
+  searchQuery: string,
+  sortField: CampaignSortField,
+  sortDir: SortDirection,
+): AggregatedCampaignRow[] {
+  const q = searchQuery.trim().toLowerCase();
+  const filtered =
+    q === ''
+      ? [...campaigns]
+      : campaigns.filter(
+          (c) =>
+            c.campaignName.toLowerCase().includes(q) ||
+            c.platformLabel.toLowerCase().includes(q) ||
+            c.objective.toLowerCase().includes(q) ||
+            c.accountName.toLowerCase().includes(q),
+        );
+
+  return filtered.sort((a, b) => {
+    let cmp = 0;
+    if (sortField === 'campaignName') {
+      cmp = a.campaignName.localeCompare(b.campaignName);
+    } else if (sortField === 'status') {
+      cmp = a.status.localeCompare(b.status);
+    } else if (sortField === 'costPerLead') {
+      const aVal = a.costPerLead ?? Number.POSITIVE_INFINITY;
+      const bVal = b.costPerLead ?? Number.POSITIVE_INFINITY;
+      cmp = aVal - bVal;
+    } else {
+      cmp = a[sortField] - b[sortField];
+    }
+    return sortDir === 'asc' ? cmp : -cmp;
+  });
+}
+
+export interface BestCampaignHighlights {
+  mostLeadsCampaign: AggregatedCampaignRow | null;
+  lowestCplCampaign: AggregatedCampaignRow | null;
+}
+
+export function findBestCampaigns(
+  campaigns: readonly AggregatedCampaignRow[],
+): BestCampaignHighlights {
+  if (campaigns.length === 0) {
+    return { mostLeadsCampaign: null, lowestCplCampaign: null };
+  }
+
+  const mostLeadsCampaign = [...campaigns].sort((a, b) => b.leads - a.leads)[0] ?? null;
+  const withLeads = campaigns.filter((c) => c.costPerLead !== null && c.leads > 0);
+  const lowestCplCampaign =
+    withLeads.sort(
+      (a, b) => (a.costPerLead ?? Number.POSITIVE_INFINITY) - (b.costPerLead ?? Number.POSITIVE_INFINITY),
+    )[0] ?? null;
+
+  return { mostLeadsCampaign, lowestCplCampaign };
 }
 
 export interface AnalyticsWorkspaceSnapshot {
@@ -61,14 +132,9 @@ export interface AnalyticsWorkspaceSnapshot {
   campaigns: AggregatedCampaignRow[];
   platformBreakdown: PlatformBreakdownRow[];
   filteredDailyRows: DailyCampaignMetricRow[];
+  highlights: BestCampaignHighlights;
 }
 
-/**
- * Clean service boundary between UI components and the underlying data source.
- * Today this queries the centralized `Acme Digital` dataset in memory; when Slice 1.2
- * FastAPI endpoints are connected, this interface maps directly to `/api/v1/previews/query`
- * without changing page components.
- */
 export function queryWorkspaceAnalytics(
   filters: AnalyticsFilterState,
   metaConnectionMode: ConnectionMode,
@@ -263,6 +329,7 @@ export function queryWorkspaceAnalytics(
     campaigns,
     platformBreakdown,
     filteredDailyRows: matchingRows,
+    highlights: findBestCampaigns(campaigns),
   };
 }
 

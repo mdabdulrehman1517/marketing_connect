@@ -1,9 +1,9 @@
-import { ArrowRight, Database, FileSpreadsheet, RotateCcw } from 'lucide-react';
+import { Award, Database, FileSpreadsheet } from 'lucide-react';
 import { DEMO_WORKSPACE } from '../data/demoData.ts';
 import {
   formatCount,
   formatInr,
-  formatPercent,
+  formatShortDate,
   type AnalyticsWorkspaceSnapshot,
 } from '../services/analyticsService.ts';
 import type {
@@ -24,7 +24,6 @@ interface OverviewPageProps {
   snapshot: AnalyticsWorkspaceSnapshot;
   connectedAccounts: DemoAdAccount[];
   metaConnectionMode: ConnectionMode;
-  onRefresh: () => void;
   onNavigate: (page: NavigationPageId) => void;
   onInspectCampaign: (campaign: AggregatedCampaignRow) => void;
 }
@@ -35,12 +34,17 @@ export function OverviewPage({
   snapshot,
   connectedAccounts,
   metaConnectionMode,
-  onRefresh,
   onNavigate,
   onInspectCampaign,
 }: OverviewPageProps) {
-  const { kpis, dailyTrend, campaigns, platformBreakdown } = snapshot;
+  const { kpis, dailyTrend, campaigns, platformBreakdown, highlights } = snapshot;
   const isDisconnected = metaConnectionMode === 'disconnected' || connectedAccounts.length === 0;
+
+  const isFullNovember =
+    filters.dateFrom === '2026-11-01' && filters.dateTo === '2026-11-30';
+  const periodPhrase = isFullNovember
+    ? 'in November 2026'
+    : `from ${formatShortDate(filters.dateFrom)} to ${formatShortDate(filters.dateTo)}`;
 
   return (
     <>
@@ -48,7 +52,7 @@ export function OverviewPage({
         <div>
           <h1 className="page-heading">Marketing Overview</h1>
           <p className="page-subtitle">
-            Understand your advertising performance across connected platforms.
+            See how much you spent on ads and how many leads came in across your connected accounts.
           </p>
         </div>
 
@@ -58,46 +62,26 @@ export function OverviewPage({
             className="btn btn-sm"
             onClick={() => onNavigate('sources')}
           >
-            <Database size={14} />
-            <span>Data Sources</span>
+            <Database size={14} aria-hidden="true" />
+            <span>Connect Account</span>
           </button>
           <button
             type="button"
             className="btn btn-sm btn-primary"
             onClick={() => onNavigate('destinations')}
           >
-            <FileSpreadsheet size={14} />
-            <span>Export to Google Sheets</span>
+            <FileSpreadsheet size={14} aria-hidden="true" />
+            <span>Send to Google Sheets</span>
           </button>
         </div>
       </div>
 
-      {/* Transparent Sample Data Disclosure */}
-      <div className="context-notice">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <StatusBadge tone="info" label="Sample dataset" showDot={false} />
-          <span>
-            Showing simulated reporting data for <strong>{DEMO_WORKSPACE.organizationName}</strong> (
-            {DEMO_WORKSPACE.reportingPeriodLabel}). No live Meta OAuth credentials are active.
-          </span>
-        </div>
-        <button
-          type="button"
-          className="btn btn-sm"
-          style={{ height: 26 }}
-          onClick={() => onNavigate('sources')}
-        >
-          <span>Manage demo connection</span>
-          <ArrowRight size={13} />
-        </button>
-      </div>
-
-      {/* A. Reporting Controls */}
-      <div className="filter-bar" role="region" aria-label="Reporting controls">
+      {/* Filter Bar */}
+      <div className="filter-bar" role="region" aria-label="Filter dashboard results">
         <div className="filter-group">
           <div className="filter-field">
             <label htmlFor="ov-date-from" className="filter-label">
-              Date range
+              Dates
             </label>
             <input
               id="ov-date-from"
@@ -144,7 +128,7 @@ export function OverviewPage({
 
           <div className="filter-field">
             <label htmlFor="ov-account" className="filter-label">
-              Account
+              Ad account
             </label>
             <select
               id="ov-account"
@@ -165,40 +149,34 @@ export function OverviewPage({
           </div>
         </div>
 
-        <div className="filter-group">
-          {(filters.dateFrom !== '2026-11-01' ||
-            filters.dateTo !== '2026-11-30' ||
-            filters.platform !== 'all' ||
-            filters.accountId !== 'all') && (
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={() =>
-                onUpdateFilters({
-                  dateFrom: '2026-11-01',
-                  dateTo: '2026-11-30',
-                  platform: 'all',
-                  accountId: 'all',
-                })
-              }
-            >
-              Reset filters
-            </button>
-          )}
-          <button type="button" className="btn btn-sm" onClick={onRefresh}>
-            <RotateCcw size={13} />
-            <span>Refresh metrics</span>
+        {(filters.dateFrom !== '2026-11-01' ||
+          filters.dateTo !== '2026-11-30' ||
+          filters.platform !== 'all' ||
+          filters.accountId !== 'all') && (
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() =>
+              onUpdateFilters({
+                dateFrom: '2026-11-01',
+                dateTo: '2026-11-30',
+                platform: 'all',
+                accountId: 'all',
+              })
+            }
+          >
+            Reset filters
           </button>
-        </div>
+        )}
       </div>
 
       {isDisconnected ? (
         <section className="surface-panel">
           <div className="empty-state" style={{ padding: '56px 24px' }}>
-            <div className="empty-state-title">No advertising account currently connected</div>
+            <div className="empty-state-title">No ad account connected right now</div>
             <div className="empty-state-desc">
-              Meta Ads is disconnected in this demo session. Open Data Sources to connect a sample
-              Acme Digital advertising account and populate your workspace metrics.
+              Connect a sample {DEMO_WORKSPACE.organizationName} Meta Ads account on the Data
+              Sources screen to view your spend, leads, and campaign results.
             </div>
             <button
               type="button"
@@ -211,72 +189,78 @@ export function OverviewPage({
         </section>
       ) : (
         <>
-          {/* B. KPI Summary (All derived from centralized Acme Digital dataset, zero fabricated MoM %) */}
-          <section className="kpi-strip tabular-nums" aria-label="Key performance indicators">
+          {/* Plain-English Executive Takeaway + Honest Sample Badge */}
+          <div className="summary-callout">
+            <span>
+              You spent <strong>{formatInr(kpis.totalSpend)}</strong> {periodPhrase}, received{' '}
+              <strong>{formatCount(kpis.totalLeads)} leads</strong>, and your average cost per lead
+              was{' '}
+              <strong>
+                {kpis.costPerLead !== null ? formatInr(kpis.costPerLead, true) : '—'}
+              </strong>
+              .
+            </span>
+            <StatusBadge
+              tone="info"
+              label={`Sample data · ${DEMO_WORKSPACE.organizationName}`}
+              showDot={false}
+            />
+          </div>
+
+          {/* 5 Clear KPIs */}
+          <section className="kpi-strip tabular-nums" aria-label="Summary numbers">
             <div className="kpi-cell">
               <div className="kpi-label">Total Ad Spend</div>
               <div className="kpi-value">{formatInr(kpis.totalSpend)}</div>
               <div className="kpi-subtext">
-                {kpis.activeCampaignCount} active{' '}
-                {kpis.activeCampaignCount === 1 ? 'campaign' : 'campaigns'} · {kpis.dayCount}d
+                Across {kpis.activeCampaignCount} active{' '}
+                {kpis.activeCampaignCount === 1 ? 'campaign' : 'campaigns'}
               </div>
             </div>
 
             <div className="kpi-cell">
-              <div className="kpi-label">Impressions</div>
+              <div className="kpi-label">Total Impressions</div>
               <div className="kpi-value">{formatCount(kpis.totalImpressions)}</div>
-              <div className="kpi-subtext">
-                CPM{' '}
-                {kpis.totalImpressions > 0
-                  ? formatInr((kpis.totalSpend * 1000) / kpis.totalImpressions, true)
-                  : '—'}
-              </div>
+              <div className="kpi-subtext">Times your ads were shown</div>
             </div>
 
             <div className="kpi-cell">
-              <div className="kpi-label">Clicks</div>
+              <div className="kpi-label">Total Clicks</div>
               <div className="kpi-value">{formatCount(kpis.totalClicks)}</div>
-              <div className="kpi-subtext">CTR {formatPercent(kpis.ctrPercent)}</div>
+              <div className="kpi-subtext">Clicks on your ads</div>
             </div>
 
             <div className="kpi-cell">
-              <div className="kpi-label">Leads</div>
+              <div className="kpi-label">Total Leads</div>
               <div className="kpi-value">{formatCount(kpis.totalLeads)}</div>
-              <div className="kpi-subtext">
-                {formatPercent(kpis.clickToLeadPercent)} click-to-lead rate
-              </div>
+              <div className="kpi-subtext">People who shared their details</div>
             </div>
 
             <div className="kpi-cell">
-              <div className="kpi-label">Cost Per Lead</div>
+              <div className="kpi-label">Cost per Lead</div>
               <div className="kpi-value">
                 {kpis.costPerLead !== null ? formatInr(kpis.costPerLead, true) : '—'}
               </div>
-              <div className="kpi-subtext">Total spend / total leads</div>
-            </div>
-
-            <div className="kpi-cell">
-              <div className="kpi-label">Conversions</div>
-              <div className="kpi-value">{formatCount(kpis.totalConversions)}</div>
-              <div className="kpi-subtext">
-                {formatPercent(kpis.leadToConversionPercent, 1)} qualified from leads
-              </div>
+              <div className="kpi-subtext">Average spend for each lead</div>
             </div>
           </section>
 
-          {/* C. Performance Trend & E. Platform Breakdown */}
+          {/* Chart + Platform & Best-Performing Campaigns */}
           <div className="overview-charts-grid">
             <PerformanceTrendChart data={dailyTrend} />
 
             <section className="surface-panel">
               <div className="panel-header">
                 <div>
-                  <h2 className="panel-title">Platform Contribution</h2>
-                  <p className="panel-subtitle">Share of spend and leads by source</p>
+                  <h2 className="panel-title">Platform-wise Results &amp; Top Campaigns</h2>
+                  <p className="panel-subtitle">Where your spend and leads came from</p>
                 </div>
               </div>
 
-              <div className="panel-body tabular-nums" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+              <div
+                className="panel-body tabular-nums"
+                style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+              >
                 <div className="breakdown-list">
                   {platformBreakdown.map((item) => {
                     const active = item.connectionMode !== 'disconnected';
@@ -285,18 +269,23 @@ export function OverviewPage({
                         <div className="breakdown-row-top">
                           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
                             <ProviderMark provider={item.platform} />
-                            <span style={{ fontWeight: active ? 600 : 500, color: active ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                            <span
+                              style={{
+                                fontWeight: active ? 600 : 500,
+                                color: active ? 'var(--text-primary)' : 'var(--text-muted)',
+                              }}
+                            >
                               {item.platformLabel}
                             </span>
                           </span>
                           {active ? (
                             <span style={{ fontWeight: 600 }}>
-                              {formatInr(item.spend)} ({item.shareOfSpendPercent.toFixed(0)}%)
+                              {formatInr(item.spend)} · {formatCount(item.leads)} leads
                             </span>
                           ) : (
                             <StatusBadge
                               tone="neutral"
-                              label={item.platform === 'meta_ads' ? 'No account' : 'Coming soon'}
+                              label={item.platform === 'meta_ads' ? 'Not connected' : 'Coming soon'}
                               showDot={false}
                             />
                           )}
@@ -307,27 +296,12 @@ export function OverviewPage({
                             style={{ width: `${active ? item.shareOfSpendPercent : 0}%` }}
                           />
                         </div>
-                        {active && (
-                          <div
-                            style={{
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              fontSize: 11.5,
-                              color: 'var(--text-muted)',
-                            }}
-                          >
-                            <span>{formatCount(item.leads)} leads generated</span>
-                            <span>
-                              CPL {item.costPerLead !== null ? formatInr(item.costPerLead, true) : '—'}
-                            </span>
-                          </div>
-                        )}
                       </div>
                     );
                   })}
                 </div>
 
-                {campaigns.length > 0 && (
+                {highlights.lowestCplCampaign && highlights.mostLeadsCampaign && (
                   <div
                     style={{
                       paddingTop: 14,
@@ -337,15 +311,47 @@ export function OverviewPage({
                       gap: 10,
                     }}
                   >
-                    <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-secondary)' }}>
-                      Lead Share by Active Campaign
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: 'var(--text-secondary)',
+                      }}
+                    >
+                      <Award size={14} color="var(--accent-secondary)" aria-hidden="true" />
+                      <span>Best-Performing Campaigns</span>
                     </div>
+
+                    <div
+                      style={{
+                        padding: '10px 12px',
+                        borderRadius: 'var(--radius-md)',
+                        background: 'var(--status-success-bg)',
+                        border: '1px solid var(--status-success-border)',
+                        fontSize: 12.5,
+                        color: 'var(--status-success-fg)',
+                      }}
+                    >
+                      <strong>{highlights.lowestCplCampaign.campaignName}</strong> brought in{' '}
+                      <strong>{formatCount(highlights.lowestCplCampaign.leads)} leads</strong> at
+                      the lowest cost per lead (
+                      <strong>
+                        {highlights.lowestCplCampaign.costPerLead !== null
+                          ? formatInr(highlights.lowestCplCampaign.costPerLead, true)
+                          : '—'}
+                      </strong>
+                      ).
+                    </div>
+
                     {campaigns.map((c) => (
                       <div key={c.campaignId} className="breakdown-item" style={{ gap: 4 }}>
                         <div className="breakdown-row-top" style={{ fontSize: 12.5 }}>
                           <span>{c.campaignName}</span>
                           <span style={{ color: 'var(--text-secondary)' }}>
-                            {formatCount(c.leads)} leads · {c.shareOfLeadsPercent.toFixed(1)}%
+                            {formatCount(c.leads)} leads ({c.shareOfLeadsPercent.toFixed(0)}%)
                           </span>
                         </div>
                         <div className="progress-track" style={{ height: 5 }}>
@@ -362,10 +368,10 @@ export function OverviewPage({
             </section>
           </div>
 
-          {/* D. Campaign Performance Table */}
+          {/* Campaign Results Table */}
           <CampaignPerformanceTable
             campaigns={campaigns}
-            subtitle="Click any campaign row to inspect daily pacing and funnel breakdown in Campaign Analytics"
+            subtitle="Click any campaign to see who saw the ads, daily budget, and daily results"
             onSelectCampaign={onInspectCampaign}
           />
         </>

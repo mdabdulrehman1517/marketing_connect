@@ -33,6 +33,30 @@ def test_invalid_linkedin_version_rejected() -> None:
         Settings(linkedin_api_version="v2026")
 
 
+def test_missing_or_placeholder_master_keys_rejected_instead_of_random_generation() -> None:
+    with pytest.raises(ValueError, match="CREDENTIALS_MASTER_KEYS is required"):
+        Settings(app_env="production", credentials_master_keys="", app_secret_key="prod-secret-32-chars-minimum-1234")
+
+    with pytest.raises(ValueError, match="CREDENTIALS_MASTER_KEYS is required"):
+        Settings(app_env="development", credentials_master_keys="")
+
+    with pytest.raises(ValueError, match="not a valid URL-safe base64 Fernet key"):
+        Settings(
+            app_env="development",
+            credentials_master_keys="generate-via-python-cryptography-fernet-generate-key",
+        )
+
+
+def test_comma_separated_master_keys_preserve_rotation_order() -> None:
+    k_primary = Fernet.generate_key().decode("ascii")
+    k_retired = Fernet.generate_key().decode("ascii")
+    settings = Settings(credentials_master_keys=f"{k_primary}, {k_retired}")
+    assert settings.parsed_master_keys() == [
+        k_primary.encode("ascii"),
+        k_retired.encode("ascii"),
+    ]
+
+
 def test_credential_vault_encryption_and_key_rotation() -> None:
     old_key = Fernet.generate_key()
     new_key = Fernet.generate_key()

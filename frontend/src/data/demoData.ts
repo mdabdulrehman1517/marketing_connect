@@ -9,15 +9,15 @@ import type {
 export const DEMO_WORKSPACE = {
   organizationName: 'Acme Digital',
   organizationSlug: 'acme-digital',
-  industry: 'B2B SaaS & Growth Marketing',
+  industry: 'Business & Marketing Services',
   currency: 'INR' as const,
-  timezone: 'Asia/Kolkata (IST)',
+  timezone: 'India Standard Time (IST)',
   reportingPeriodStart: '2026-11-01',
   reportingPeriodEnd: '2026-11-30',
   reportingPeriodLabel: '1 Nov 2026 – 30 Nov 2026',
   currentUser: {
     name: 'Rohan Mehta',
-    role: 'Growth Marketing Lead',
+    role: 'Marketing Manager',
     email: 'rohan@acmedigital.in',
     initials: 'RM',
   },
@@ -30,9 +30,9 @@ export const PROVIDER_INTEGRATIONS: readonly ProviderIntegrationSpec[] = [
     shortLabel: 'Meta Ads',
     availability: 'available_demo',
     tagline:
-      'Ingest Facebook and Instagram campaign spend, impressions, clicks, lead forms, and conversion metrics.',
-    supportedEntities: ['Ad Accounts', 'Campaigns', 'Daily Spend & Leads'],
-    apiVersionLabel: 'Marketing API v27.0',
+      'Get your Facebook and Instagram ad spend, impressions, clicks, and leads in one place.',
+    supportedEntities: ['Ad accounts', 'Campaign results', 'Daily spend & leads'],
+    apiVersionLabel: 'Available in demo mode',
   },
   {
     id: 'google_ads',
@@ -40,9 +40,9 @@ export const PROVIDER_INTEGRATIONS: readonly ProviderIntegrationSpec[] = [
     shortLabel: 'Google Ads',
     availability: 'coming_soon',
     tagline:
-      'Search, Performance Max, and YouTube campaign reporting normalized alongside paid social.',
-    supportedEntities: ['Search & PMax', 'Keyword & Campaign Grain'],
-    apiVersionLabel: 'Planned — Slice 3',
+      'See Google Search and YouTube ad spend and leads alongside your social campaigns.',
+    supportedEntities: ['Search & YouTube ads', 'Campaign results'],
+    apiVersionLabel: 'Coming soon',
   },
   {
     id: 'linkedin_ads',
@@ -50,9 +50,9 @@ export const PROVIDER_INTEGRATIONS: readonly ProviderIntegrationSpec[] = [
     shortLabel: 'LinkedIn Ads',
     availability: 'coming_soon',
     tagline:
-      'B2B Sponsored Content and Lead Gen Form performance mapped by campaign group and creative.',
-    supportedEntities: ['Sponsored Accounts', 'B2B Lead Gen'],
-    apiVersionLabel: 'Planned — Slice 4',
+      'Track B2B campaign spend, clicks, and lead form submissions from LinkedIn.',
+    supportedEntities: ['Company ad accounts', 'Lead form results'],
+    apiVersionLabel: 'Coming soon',
   },
   {
     id: 'openai_ads',
@@ -60,9 +60,9 @@ export const PROVIDER_INTEGRATIONS: readonly ProviderIntegrationSpec[] = [
     shortLabel: 'OpenAI Ads',
     availability: 'coming_soon',
     tagline:
-      'Conversational search and intent-driven ad placement analytics subject to Advertiser API access.',
-    supportedEntities: ['Account Insights', 'Campaign Attribution'],
-    apiVersionLabel: 'Planned — Slice 5',
+      'View spend and results from ChatGPT and OpenAI ad placements once access is available.',
+    supportedEntities: ['Campaign spend', 'Click & lead results'],
+    apiVersionLabel: 'Coming soon',
   },
 ] as const;
 
@@ -70,13 +70,13 @@ export const DEMO_META_AD_ACCOUNTS: readonly DemoAdAccount[] = [
   {
     id: 'acc_acme_growth',
     externalAccountId: 'act_40829104',
-    name: 'Acme Digital — India Performance',
+    name: 'Acme Digital — Main Marketing',
     platform: 'meta_ads',
     currency: 'INR',
     timezone: 'Asia/Kolkata',
     campaignCount: 2,
     status: 'Active',
-    description: 'Primary acquisition and brand reach campaigns across Facebook & Instagram.',
+    description: 'Runs Summer Sale and Brand Awareness campaigns on Facebook and Instagram.',
   },
   {
     id: 'acc_acme_launch',
@@ -87,18 +87,18 @@ export const DEMO_META_AD_ACCOUNTS: readonly DemoAdAccount[] = [
     timezone: 'Asia/Kolkata',
     campaignCount: 1,
     status: 'Active',
-    description: 'Dedicated Q4 product release and high-intent demo capture account.',
+    description: 'Dedicated account for November product launch and demo sign-up ads.',
   },
   {
     id: 'acc_acme_sandbox',
     externalAccountId: 'act_40829912',
-    name: 'Acme Digital — Creative Sandbox',
+    name: 'Acme Digital — Test Account',
     platform: 'meta_ads',
     currency: 'INR',
     timezone: 'Asia/Kolkata',
     campaignCount: 0,
     status: 'Dormant',
-    description: 'Internal creative testing account with zero spend in November 2026.',
+    description: 'Practice account with ₹0 spend in November 2026.',
   },
 ] as const;
 
@@ -114,10 +114,10 @@ export const DEMO_CAMPAIGNS: readonly CampaignMetadata[] = [
     platform: 'meta_ads',
     platformLabel: 'Meta Ads',
     accountId: 'acc_acme_growth',
-    accountName: 'Acme Digital — India Performance',
+    accountName: 'Acme Digital — Main Marketing',
     status: 'Active',
-    objective: 'Lead Generation',
-    audienceSummary: 'Lookalike 1% — High-LTV Customers & Pricing Page Visitors (India, 24–45)',
+    objective: 'New customer leads',
+    audienceSummary: 'People in India (ages 24–45) similar to past customers and website visitors',
     placements: 'Instagram Feed, Instagram Reels, Facebook Feed',
     dailyBudgetInr: 1600,
     startDate: '2026-11-01',
@@ -129,11 +129,11 @@ export const DEMO_CAMPAIGNS: readonly CampaignMetadata[] = [
     platform: 'meta_ads',
     platformLabel: 'Meta Ads',
     accountId: 'acc_acme_growth',
-    accountName: 'Acme Digital — India Performance',
+    accountName: 'Acme Digital — Main Marketing',
     status: 'Active',
-    objective: 'Brand Reach & Consideration',
-    audienceSummary: 'Founders, Marketing Heads & Operations Leaders — Tier-1 Metros',
-    placements: 'Instagram Stories, Facebook In-Stream, Feed',
+    objective: 'Brand reach',
+    audienceSummary: 'Business owners, marketing managers, and founders in major Indian cities',
+    placements: 'Instagram Stories, Facebook Video, Facebook Feed',
     dailyBudgetInr: 1250,
     startDate: '2026-11-01',
     endDate: '2026-11-30',
@@ -146,9 +146,9 @@ export const DEMO_CAMPAIGNS: readonly CampaignMetadata[] = [
     accountId: 'acc_acme_launch',
     accountName: 'Acme Digital — Product Launch',
     status: 'Active',
-    objective: 'Qualified Demo Leads',
-    audienceSummary: 'Retargeting + B2B Marketing Ops Interest Cohort',
-    placements: 'Facebook Feed, Instagram Feed, Carousel',
+    objective: 'Product demo requests',
+    audienceSummary: 'Recent website visitors and people interested in business software',
+    placements: 'Facebook Feed, Instagram Feed, Carousel ads',
     dailyBudgetInr: 1600,
     startDate: '2026-11-01',
     endDate: '2026-11-30',
@@ -163,7 +163,7 @@ function distributeExactTotal(total: number, weights: readonly number[]): number
   const weightSum = weights.reduce((acc, w) => acc + w, 0);
   const rawQuotas = weights.map((w) => (w / weightSum) * total);
   const floors = rawQuotas.map((q) => Math.floor(q));
-  let remainder = total - floors.reduce((acc, v) => acc + v, 0);
+  const remainder = total - floors.reduce((acc, v) => acc + v, 0);
 
   const rankedIndices = rawQuotas
     .map((q, idx) => ({ idx, frac: q - Math.floor(q) }))
@@ -180,7 +180,6 @@ const NOVEMBER_DATES: readonly string[] = Array.from({ length: 30 }, (_, idx) =>
   return `2026-11-${day}`;
 });
 
-// Realistic 30-day pacing profiles across November 2026 (weekday surges, weekend softening, mid/late month momentum)
 const SUMMER_SALE_WEIGHTS = [
   0.86, 0.94, 1.02, 1.06, 1.04, 0.98, 0.84,
   0.88, 1.05, 1.10, 1.08, 1.12, 1.01, 0.87,
@@ -219,7 +218,6 @@ function buildCampaignDailySeries(
 ): DailyCampaignMetricRow[] {
   const spends = distributeExactTotal(totals.spend, weights);
   const impressions = distributeExactTotal(totals.impressions, weights);
-  // Subtle deterministic variation on efficiency weights so daily CPL breathes naturally while summing exact
   const leadWeights = weights.map((w, i) => w * (1 + ((i % 5) - 2) * 0.035));
   const clickWeights = weights.map((w, i) => w * (1 + ((i % 4) - 1.5) * 0.025));
 
@@ -242,10 +240,10 @@ function buildCampaignDailySeries(
 
 /**
  * Single centralized source of truth for all Acme Digital demo figures:
- * - Summer Sale:     Spend ₹45,000 | Impressions 480,000 | Clicks 9,200 | Leads 780 | Conversions 210
- * - Brand Awareness: Spend ₹35,000 | Impressions 600,000 | Clicks 7,200 | Leads 420 | Conversions 95
- * - Product Launch:  Spend ₹45,000 | Impressions 390,000 | Clicks 8,000 | Leads 640 | Conversions 175
- * Grand Totals:      Spend ₹1,25,000 | Impressions 1,470,000 | Clicks 24,400 | Leads 1,840 | CPL ₹67.93 | Conversions 480
+ * - Summer Sale:     Spend ₹45,000 | Impressions 480,000 | Clicks 9,200 | Leads 780
+ * - Brand Awareness: Spend ₹35,000 | Impressions 600,000 | Clicks 7,200 | Leads 420
+ * - Product Launch:  Spend ₹45,000 | Impressions 390,000 | Clicks 8,000 | Leads 640
+ * Grand Totals:      Spend ₹1,25,000 | Impressions 1,470,000 | Clicks 24,400 | Leads 1,840 | CPL ₹67.93
  */
 export const DEMO_DAILY_METRICS: readonly DailyCampaignMetricRow[] = [
   ...buildCampaignDailySeries('cmp_summer_sale', 'acc_acme_growth', SUMMER_SALE_WEIGHTS, {
@@ -274,54 +272,54 @@ export const DEMO_DAILY_METRICS: readonly DailyCampaignMetricRow[] = [
 export const DEMO_GOOGLE_SPREADSHEETS = [
   {
     id: '1AcmeMktgNov2026ExecBoard991',
-    name: 'Acme Digital — Monthly Marketing Scorecard (FY26)',
-    worksheets: ['Meta_Campaign_Performance', 'Daily_Spend_And_Leads', 'Executive_Summary'],
+    name: 'Acme Digital — Monthly Marketing Report (2026)',
+    worksheets: ['Meta_Campaign_Results', 'Daily_Spend_And_Leads', 'Monthly_Summary'],
   },
   {
     id: '1AcmeLeadGenTrackerSheet442',
-    name: 'Acme Growth Team — Paid Social Lead Tracker',
-    worksheets: ['November_2026_Raw', 'Campaign_CPL_Pivot'],
+    name: 'Acme Sales & Marketing — Lead Tracker',
+    worksheets: ['November_2026', 'Campaign_Summary'],
   },
 ] as const;
 
 export const DEMO_REPORTS: readonly ReportDefinition[] = [
   {
     id: 'rpt_nov_campaign_summary',
-    title: 'November 2026 Campaign Performance Summary',
+    title: 'Campaign Results Summary',
     description:
-      'Consolidated spend, impressions, clicks, leads, CPL, and downstream conversions across active Meta Ads campaigns.',
+      'One row per campaign with total spend, impressions, clicks, leads, and cost per lead.',
     periodLabel: '1 Nov 2026 – 30 Nov 2026',
     dateFrom: '2026-11-01',
     dateTo: '2026-11-30',
-    sourcePlatform: 'Meta Ads (Demo dataset)',
+    sourcePlatform: 'Meta Ads (Sample data)',
     granularity: 'Campaign Summary',
-    lastRefreshedLabel: 'Demo snapshot · Acme Digital',
+    lastRefreshedLabel: 'Includes Spend, Clicks, Leads & Cost per Lead',
     isDemoData: true,
   },
   {
     id: 'rpt_nov_daily_delivery',
-    title: 'Daily Paid Social Spend & Lead Pacing',
+    title: 'Daily Spend & Leads Breakdown',
     description:
-      'Day-by-day normalized delivery grain (90 campaign-day records) ready for spreadsheet pivot tables.',
+      'Day-by-day numbers for every active campaign so your team can review daily trends in Excel or Sheets.',
     periodLabel: '1 Nov 2026 – 30 Nov 2026',
     dateFrom: '2026-11-01',
     dateTo: '2026-11-30',
-    sourcePlatform: 'Meta Ads (Demo dataset)',
+    sourcePlatform: 'Meta Ads (Sample data)',
     granularity: 'Daily Breakdown',
-    lastRefreshedLabel: 'Demo snapshot · Acme Digital',
+    lastRefreshedLabel: 'Includes Date, Campaign, Spend, Impressions, Clicks & Leads',
     isDemoData: true,
   },
   {
     id: 'rpt_nov_lead_efficiency',
-    title: 'Cost Per Lead & Funnel Efficiency Audit',
+    title: 'Cost per Lead Comparison',
     description:
-      'Compares acquisition cost efficiency between Summer Sale, Product Launch, and Brand Awareness initiatives.',
+      'Compares how much each campaign spent to bring in a lead across Summer Sale, Product Launch, and Brand Awareness.',
     periodLabel: '1 Nov 2026 – 30 Nov 2026',
     dateFrom: '2026-11-01',
     dateTo: '2026-11-30',
-    sourcePlatform: 'Meta Ads (Demo dataset)',
+    sourcePlatform: 'Meta Ads (Sample data)',
     granularity: 'Lead Efficiency',
-    lastRefreshedLabel: 'Demo snapshot · Acme Digital',
+    lastRefreshedLabel: 'Includes Campaign, Goal, Spend, Leads & Cost per Lead',
     isDemoData: true,
   },
 ] as const;

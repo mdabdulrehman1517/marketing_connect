@@ -1,6 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import '../App.css';
-import { DEFAULT_SELECTED_DEMO_ACCOUNT_IDS } from '../data/demoData.ts';
 import {
   getAccessibleDemoAccounts,
   queryWorkspaceAnalytics,
@@ -12,6 +11,11 @@ import type {
   NavigationPageId,
   SimulatedSheetExportState,
 } from '../types/marketing.ts';
+import {
+  clearDemoPreferences,
+  loadDemoPreferences,
+  saveDemoPreferences,
+} from '../utils/demoStorage.ts';
 import { AppShell } from '../components/layout/AppShell.tsx';
 import { OverviewPage } from '../pages/OverviewPage.tsx';
 import { DataSourcesPage } from '../pages/DataSourcesPage.tsx';
@@ -21,44 +25,70 @@ import { ReportsPage } from '../pages/ReportsPage.tsx';
 import { SettingsPage } from '../pages/SettingsPage.tsx';
 
 export function FlipHQApp() {
-  const [activePage, setActivePage] = useState<NavigationPageId>('overview');
-  const [metaConnectionMode, setMetaConnectionMode] =
-    useState<ConnectionMode>('demo_connected');
-  const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>([
-    ...DEFAULT_SELECTED_DEMO_ACCOUNT_IDS,
-  ]);
+  const initialPrefs = useMemo(() => loadDemoPreferences(), []);
 
-  const [filters, setFilters] = useState<AnalyticsFilterState>({
-    dateFrom: '2026-11-01',
-    dateTo: '2026-11-30',
-    platform: 'all',
-    accountId: 'all',
-    status: 'all',
-    searchQuery: '',
-  });
+  const [activePage, setActivePage] = useState<NavigationPageId>(initialPrefs.activePage);
+  const [metaConnectionMode, setMetaConnectionMode] = useState<ConnectionMode>(
+    initialPrefs.metaConnectionMode,
+  );
+  const [selectedAccountIds, setSelectedAccountIds] = useState<string[]>(
+    initialPrefs.selectedAccountIds,
+  );
+  const [filters, setFilters] = useState<AnalyticsFilterState>(initialPrefs.filters);
+  const [sheetExportState, setSheetExportState] = useState<SimulatedSheetExportState>(
+    initialPrefs.sheetExportState,
+  );
 
   const [inspectedCampaignId, setInspectedCampaignId] = useState<string | null>(null);
-  const [lastRefreshedTime, setLastRefreshedTime] = useState<string>('21:10 IST');
+  const [refreshNotice, setRefreshNotice] = useState<string | null>(null);
+  const refreshTimerRef = useRef<number | null>(null);
 
-  const [sheetExportState, setSheetExportState] = useState<SimulatedSheetExportState>({
-    spreadsheetName: 'Acme Digital — Monthly Marketing Scorecard (FY26)',
-    spreadsheetId: '1AcmeMktgNov2026ExecBoard991',
-    worksheetName: 'Meta_Campaign_Performance',
-    exportMode: 'upsert',
-    lastSimulatedRunAt: null,
-    lastSimulatedRowCount: null,
-  });
+  // Persist non-sensitive demo UI selections across screen navigation and page reloads
+  useEffect(() => {
+    saveDemoPreferences({
+      activePage,
+      metaConnectionMode,
+      selectedAccountIds,
+      filters,
+      sheetExportState,
+    });
+  }, [activePage, filters, metaConnectionMode, selectedAccountIds, sheetExportState]);
+
+  useEffect(() => {
+    return () => {
+      if (refreshTimerRef.current !== null) {
+        window.clearTimeout(refreshTimerRef.current);
+      }
+    };
+  }, []);
 
   const updateFilters = (patch: Partial<AnalyticsFilterState>) => {
     setFilters((prev) => ({ ...prev, ...patch }));
   };
 
-  const handleRefreshData = () => {
-    const now = new Date();
-    const hh = String(now.getHours()).padStart(2, '0');
-    const mm = String(now.getMinutes()).padStart(2, '0');
-    const ss = String(now.getSeconds()).padStart(2, '0');
-    setLastRefreshedTime(`${hh}:${mm}:${ss}`);
+  const showTemporaryNotice = (message: string) => {
+    setRefreshNotice(message);
+    if (refreshTimerRef.current !== null) {
+      window.clearTimeout(refreshTimerRef.current);
+    }
+    refreshTimerRef.current = window.setTimeout(() => {
+      setRefreshNotice(null);
+    }, 4200);
+  };
+
+  const handleRefreshSampleData = () => {
+    showTemporaryNotice('Sample data refreshed (demo only)');
+  };
+
+  const handleResetDemoDefaults = () => {
+    const defaults = clearDemoPreferences();
+    setActivePage(defaults.activePage);
+    setMetaConnectionMode(defaults.metaConnectionMode);
+    setSelectedAccountIds(defaults.selectedAccountIds);
+    setFilters(defaults.filters);
+    setSheetExportState(defaults.sheetExportState);
+    setInspectedCampaignId(null);
+    showTemporaryNotice('Demo workspace reset to default sample settings');
   };
 
   const connectedAccounts = useMemo(
@@ -125,8 +155,8 @@ export function FlipHQApp() {
       dateFrom={filters.dateFrom}
       dateTo={filters.dateTo}
       onDateRangeChange={(dateFrom, dateTo) => updateFilters({ dateFrom, dateTo })}
-      onRefreshData={handleRefreshData}
-      lastRefreshedTime={lastRefreshedTime}
+      onRefreshSampleData={handleRefreshSampleData}
+      refreshNotice={refreshNotice}
     >
       {activePage === 'overview' && (
         <OverviewPage
@@ -135,7 +165,6 @@ export function FlipHQApp() {
           snapshot={overviewSnapshot}
           connectedAccounts={connectedAccounts}
           metaConnectionMode={metaConnectionMode}
-          onRefresh={handleRefreshData}
           onNavigate={setActivePage}
           onInspectCampaign={handleInspectCampaignFromOverview}
         />
@@ -176,6 +205,7 @@ export function FlipHQApp() {
 
       {activePage === 'reports' && (
         <ReportsPage
+          filters={filters}
           snapshot={overviewSnapshot}
           metaConnectionMode={metaConnectionMode}
           onNavigate={setActivePage}
@@ -187,6 +217,7 @@ export function FlipHQApp() {
           metaConnectionMode={metaConnectionMode}
           connectedAccounts={connectedAccounts}
           exportState={sheetExportState}
+          onResetDemoDefaults={handleResetDemoDefaults}
           onNavigate={setActivePage}
         />
       )}

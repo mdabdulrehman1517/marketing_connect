@@ -1,3 +1,4 @@
+import { RotateCcw } from 'lucide-react';
 import { DEMO_WORKSPACE } from '../data/demoData.ts';
 import type {
   ConnectionMode,
@@ -11,6 +12,7 @@ interface SettingsPageProps {
   metaConnectionMode: ConnectionMode;
   connectedAccounts: DemoAdAccount[];
   exportState: SimulatedSheetExportState;
+  onResetDemoDefaults: () => void;
   onNavigate: (page: NavigationPageId) => void;
 }
 
@@ -18,15 +20,16 @@ export function SettingsPage({
   metaConnectionMode,
   connectedAccounts,
   exportState,
+  onResetDemoDefaults,
   onNavigate,
 }: SettingsPageProps) {
   return (
     <>
       <div className="page-header">
         <div>
-          <h1 className="page-heading">Workspace Settings</h1>
+          <h1 className="page-heading">Settings</h1>
           <p className="page-subtitle">
-            Organization configuration, reporting conventions, and integration environment status.
+            Company details, currency preferences, and demo session controls.
           </p>
         </div>
         <StatusBadge tone="neutral" label="Demo workspace" showDot={false} />
@@ -42,8 +45,8 @@ export function SettingsPage({
         <section className="surface-panel">
           <div className="panel-header">
             <div>
-              <h2 className="panel-title">Organization Profile</h2>
-              <p className="panel-subtitle">Default reporting currency and timezone</p>
+              <h2 className="panel-title">Company Details</h2>
+              <p className="panel-subtitle">Used across charts, tables, and CSV downloads</p>
             </div>
           </div>
           <div
@@ -51,24 +54,22 @@ export function SettingsPage({
             style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13 }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Organization Name</span>
+              <span style={{ color: 'var(--text-muted)' }}>Company Name</span>
               <strong>{DEMO_WORKSPACE.organizationName}</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Workspace Identifier</span>
-              <code>{DEMO_WORKSPACE.organizationSlug}</code>
+              <span style={{ color: 'var(--text-muted)' }}>Signed-in Member</span>
+              <strong>
+                {DEMO_WORKSPACE.currentUser.name} ({DEMO_WORKSPACE.currentUser.role})
+              </strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Reporting Currency</span>
-              <strong>INR (₹ — Indian Rupee)</strong>
+              <span style={{ color: 'var(--text-muted)' }}>Currency</span>
+              <strong>Indian Rupee (₹ INR)</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Reporting Timezone</span>
+              <span style={{ color: 'var(--text-muted)' }}>Time Zone</span>
               <strong>{DEMO_WORKSPACE.timezone}</strong>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Attribution Window Convention</span>
-              <strong>Account Default (7d click / 1d view)</strong>
             </div>
           </div>
         </section>
@@ -76,8 +77,10 @@ export function SettingsPage({
         <section className="surface-panel">
           <div className="panel-header">
             <div>
-              <h2 className="panel-title">Integration Session Status</h2>
-              <p className="panel-subtitle">Transparent summary of simulated vs. live components</p>
+              <h2 className="panel-title">Connected Accounts &amp; Demo Controls</h2>
+              <p className="panel-subtitle">
+                Your filter and account choices are saved automatically in this browser
+              </p>
             </div>
           </div>
           <div
@@ -85,7 +88,7 @@ export function SettingsPage({
             style={{ display: 'flex', flexDirection: 'column', gap: 12, fontSize: 13 }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Meta Ads Source</span>
+              <span style={{ color: 'var(--text-muted)' }}>Meta Ads</span>
               <ConnectionStatusBadge
                 mode={connectedAccounts.length > 0 ? metaConnectionMode : 'disconnected'}
               />
@@ -95,43 +98,53 @@ export function SettingsPage({
               <strong>{connectedAccounts.length}</strong>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Google Sheets Destination</span>
+              <span style={{ color: 'var(--text-muted)' }}>Google Sheets</span>
               <StatusBadge tone="warning" label="Simulated mode" />
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Target Worksheet</span>
-              <code>{exportState.worksheetName}</code>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Last Simulated Export Check</span>
+              <span style={{ color: 'var(--text-muted)' }}>Last Simulated Export</span>
               <span>
                 {exportState.lastSimulatedRunAt
                   ? `${exportState.lastSimulatedRunAt} (${exportState.lastSimulatedRowCount} rows)`
-                  : 'Not run in this session'}
+                  : 'None in this session'}
               </span>
             </div>
 
             <div
               style={{
-                paddingTop: 10,
+                paddingTop: 12,
                 borderTop: '1px solid var(--border-subtle)',
                 display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
                 gap: 8,
+                flexWrap: 'wrap',
               }}
             >
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onNavigate('sources')}
+                >
+                  Data Sources
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => onNavigate('destinations')}
+                >
+                  Google Sheets
+                </button>
+              </div>
+
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={() => onNavigate('sources')}
+                onClick={onResetDemoDefaults}
               >
-                Manage Sources
-              </button>
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={() => onNavigate('destinations')}
-              >
-                Configure Sheets
+                <RotateCcw size={13} aria-hidden="true" />
+                <span>Reset demo to defaults</span>
               </button>
             </div>
           </div>

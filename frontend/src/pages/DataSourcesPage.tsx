@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ArrowRight, CheckCircle2, Info, Link2Off, Plus, SlidersHorizontal, X } from 'lucide-react';
 import { DEMO_WORKSPACE, PROVIDER_INTEGRATIONS } from '../data/demoData.ts';
+import { useDialogA11y } from '../hooks/useDialogA11y.ts';
 import { demoMetaIntegrationAdapter } from '../services/integrations/metaAdapter.ts';
 import type {
   ConnectionMode,
@@ -32,6 +33,9 @@ export function DataSourcesPage({
   const [discoveredAccounts, setDiscoveredAccounts] = useState<readonly DemoAdAccount[]>([]);
   const [draftIds, setDraftIds] = useState<string[]>([]);
   const [isLoadingAccounts, setIsLoadingAccounts] = useState(false);
+
+  const closeModal = useCallback(() => setModalOpen(false), []);
+  const dialogRef = useDialogA11y<HTMLDivElement>(modalOpen, closeModal);
 
   const isMetaDemoActive =
     metaConnectionMode === 'demo_connected' && selectedAccountIds.length > 0;
@@ -66,7 +70,7 @@ export function DataSourcesPage({
         <div>
           <h1 className="page-heading">Data Sources</h1>
           <p className="page-subtitle">
-            Connect your advertising platforms and bring your marketing data together.
+            Connect your advertising platforms so all your spend and leads appear in one place.
           </p>
         </div>
 
@@ -76,20 +80,19 @@ export function DataSourcesPage({
             className="btn btn-sm"
             onClick={() => onNavigate('overview')}
           >
-            <span>View Overview metrics</span>
-            <ArrowRight size={13} />
+            <span>Back to Overview</span>
+            <ArrowRight size={13} aria-hidden="true" />
           </button>
         )}
       </div>
 
       <div className="context-notice">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Info size={15} />
+          <Info size={15} aria-hidden="true" />
           <span>
-            <strong>Simulation Notice:</strong> Live Meta OAuth 2.0 is not active in this demo
-            environment. Connecting Meta Ads uses fictional{' '}
-            <strong>{DEMO_WORKSPACE.organizationName}</strong> accounts so you can evaluate account
-            selection and reporting workflows safely.
+            <strong>Sample Data Mode:</strong> Real Facebook login is not turned on in this demo.
+            Choose sample <strong>{DEMO_WORKSPACE.organizationName}</strong> accounts below to try
+            the dashboard safely.
           </span>
         </div>
       </div>
@@ -175,17 +178,17 @@ export function DataSourcesPage({
                         fontWeight: 600,
                       }}
                     >
-                      <span>Simulated Business Portfolio: {DEMO_WORKSPACE.organizationName}</span>
+                      <span>{DEMO_WORKSPACE.organizationName} (Sample Accounts)</span>
                       <span style={{ color: 'var(--status-warning-fg)', fontSize: 11.5 }}>
-                        Demo mode (No live OAuth token)
+                        Demo connection
                       </span>
                     </div>
                     <div style={{ color: 'var(--text-muted)' }}>
                       {selectedAccountIds.length}{' '}
                       {selectedAccountIds.length === 1
-                        ? 'sample ad account'
-                        : 'sample ad accounts'}{' '}
-                      actively feeding workspace analytics.
+                        ? 'sample ad account is'
+                        : 'sample ad accounts are'}{' '}
+                      currently showing in your dashboard.
                     </div>
                   </div>
                 )}
@@ -206,29 +209,29 @@ export function DataSourcesPage({
                   isMetaDemoActive ? (
                     <>
                       <button type="button" className="btn btn-sm" onClick={openAccountModal}>
-                        <SlidersHorizontal size={13} />
-                        <span>Select demo accounts ({selectedAccountIds.length})</span>
+                        <SlidersHorizontal size={13} aria-hidden="true" />
+                        <span>Choose accounts ({selectedAccountIds.length})</span>
                       </button>
                       <button
                         type="button"
                         className="btn btn-sm btn-danger-outline"
                         onClick={onDisconnectDemo}
                       >
-                        <Link2Off size={13} />
+                        <Link2Off size={13} aria-hidden="true" />
                         <span>Disconnect demo</span>
                       </button>
                     </>
                   ) : (
                     <>
                       <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                        Simulated OAuth flow · Sample accounts
+                        Uses sample accounts · No real sign-in needed
                       </span>
                       <button
                         type="button"
                         className="btn btn-primary"
                         onClick={openAccountModal}
                       >
-                        <Plus size={14} />
+                        <Plus size={14} aria-hidden="true" />
                         <span>Connect Meta Ads (Demo)</span>
                       </button>
                     </>
@@ -236,7 +239,7 @@ export function DataSourcesPage({
                 ) : (
                   <>
                     <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      Scheduled after Meta Ads vertical slice verification
+                      Planned for an upcoming release
                     </span>
                     <button type="button" className="btn btn-sm" disabled>
                       Coming soon
@@ -249,34 +252,37 @@ export function DataSourcesPage({
         })}
       </div>
 
-      {/* Meta Demo Account Discovery & Selection Modal */}
+      {/* Accessible Meta Demo Account Selection Modal (Escape + Focus Trap) */}
       {modalOpen && (
         <div
           className="modal-backdrop"
           role="dialog"
           aria-modal="true"
           aria-labelledby="meta-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) closeModal();
+          }}
         >
-          <div className="modal-dialog">
+          <div className="modal-dialog" ref={dialogRef} tabIndex={-1}>
             <div className="modal-header">
               <div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
                   <ProviderMark provider="meta_ads" />
-                  <StatusBadge tone="warning" label="Simulated Demo Flow" showDot={false} />
+                  <StatusBadge tone="warning" label="Demo account selection" showDot={false} />
                 </div>
                 <h2 id="meta-modal-title" style={{ fontSize: 16, fontWeight: 600 }}>
-                  Select Meta Advertising Accounts
+                  Choose Sample Meta Ad Accounts
                 </h2>
                 <p style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>
-                  Choose fictional {DEMO_WORKSPACE.organizationName} accounts to populate FlipHQ
-                  dashboards and exports.
+                  Tick the sample {DEMO_WORKSPACE.organizationName} accounts you want to include in
+                  your dashboard.
                 </p>
               </div>
               <button
                 type="button"
                 className="btn btn-sm"
-                onClick={() => setModalOpen(false)}
-                aria-label="Close modal"
+                onClick={closeModal}
+                aria-label="Close account selection dialog"
               >
                 <X size={15} />
               </button>
@@ -285,7 +291,7 @@ export function DataSourcesPage({
             <div className="modal-body">
               {isLoadingAccounts ? (
                 <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--text-muted)' }}>
-                  Loading sample advertising accounts...
+                  Loading sample accounts...
                 </div>
               ) : (
                 discoveredAccounts.map((acc) => {
@@ -334,7 +340,7 @@ export function DataSourcesPage({
                           {acc.description}
                         </div>
                         <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 4 }}>
-                          Currency: {acc.currency} · Timezone: {acc.timezone} · Sample Account
+                          Currency: {acc.currency} (₹) · Sample account
                         </div>
                       </div>
                     </label>
@@ -352,14 +358,13 @@ export function DataSourcesPage({
                   border: '1px solid var(--border-subtle)',
                 }}
               >
-                In production, this step follows Meta OAuth 2.0 consent (
-                <code>ads_read</code>, <code>read_insights</code>) and queries{' '}
-                <code>/me/adaccounts</code>.
+                Note: This uses sample data only. When live Meta sign-in is enabled, you will log in
+                with Facebook to pick your real business ad accounts.
               </div>
             </div>
 
             <div className="modal-footer">
-              <button type="button" className="btn" onClick={() => setModalOpen(false)}>
+              <button type="button" className="btn" onClick={closeModal}>
                 Cancel
               </button>
               <button
@@ -368,10 +373,9 @@ export function DataSourcesPage({
                 onClick={confirmDemoSelection}
                 disabled={draftIds.length === 0}
               >
-                <CheckCircle2 size={14} />
+                <CheckCircle2 size={14} aria-hidden="true" />
                 <span>
-                  Save Demo Connection ({draftIds.length}{' '}
-                  {draftIds.length === 1 ? 'account' : 'accounts'})
+                  Use {draftIds.length} {draftIds.length === 1 ? 'Account' : 'Accounts'} (Demo)
                 </span>
               </button>
             </div>

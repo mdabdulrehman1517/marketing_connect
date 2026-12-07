@@ -26,6 +26,12 @@ interface DestinationsPageProps {
   onNavigate: (page: NavigationPageId) => void;
 }
 
+const MODE_LABELS: Record<SheetExportMode, string> = {
+  upsert: 'Update existing rows & add new ones',
+  append: 'Add new rows at the bottom',
+  replace_tab: 'Replace entire worksheet tab',
+};
+
 export function DestinationsPage({
   snapshot,
   metaConnectionMode,
@@ -35,12 +41,24 @@ export function DestinationsPage({
 }: DestinationsPageProps) {
   const sampleSheets = demoGoogleSheetsAdapter.listSampleSpreadsheets();
 
-  const [inputMode, setInputMode] = useState<'preset' | 'custom'>('preset');
-  const [selectedPresetId, setSelectedPresetId] = useState<string>(sampleSheets[0].id);
-  const [customSheetInput, setCustomSheetInput] = useState<string>(
-    'Acme Digital — Executive Board Sheet',
+  const initialPreset =
+    sampleSheets.find((s) => s.id === exportState.spreadsheetId) ?? sampleSheets[0];
+
+  const [inputMode, setInputMode] = useState<'preset' | 'custom'>(
+    exportState.spreadsheetId === 'custom_demo_id' ? 'custom' : 'preset',
   );
-  const [worksheetName, setWorksheetName] = useState<string>(exportState.worksheetName);
+  const [selectedPresetId, setSelectedPresetId] = useState<string>(initialPreset.id);
+  const [customSheetInput, setCustomSheetInput] = useState<string>(
+    exportState.spreadsheetId === 'custom_demo_id'
+      ? exportState.spreadsheetName
+      : 'Acme Digital — Leadership Marketing Sheet',
+  );
+  const [worksheetName, setWorksheetName] = useState<string>(
+    exportState.spreadsheetId !== 'custom_demo_id' &&
+      (initialPreset.worksheets as readonly string[]).includes(exportState.worksheetName)
+      ? exportState.worksheetName
+      : initialPreset.worksheets[0],
+  );
   const [granularity, setGranularity] = useState<'campaign_summary' | 'daily_rows'>(
     'campaign_summary',
   );
@@ -65,6 +83,11 @@ export function DestinationsPage({
       ? snapshot.campaigns.length
       : snapshot.filteredDailyRows.length;
 
+  const includedColumnsLabel =
+    granularity === 'campaign_summary'
+      ? 'Campaign, Platform, Status, Spend (₹), Impressions, Clicks, Leads, Cost per Lead'
+      : 'Date, Campaign, Platform, Spend (₹), Impressions, Clicks, Leads';
+
   const handleConfirmSimulatedExport = async () => {
     const result = await demoGoogleSheetsAdapter.simulateExport({
       spreadsheetName: resolvedSpreadsheetName,
@@ -88,43 +111,43 @@ export function DestinationsPage({
       <div className="page-header">
         <div>
           <h1 className="page-heading">Destinations</h1>
-          <p className="page-subtitle">Send your marketing data where your team needs it.</p>
+          <p className="page-subtitle">
+            Send your campaign results to Google Sheets so your team can review and share them.
+          </p>
         </div>
-        <StatusBadge tone="warning" label="Demo export flow (Simulated)" />
+        <StatusBadge tone="warning" label="Simulated Google Sheets flow" />
       </div>
 
       <div className="context-notice">
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Info size={15} />
+          <Info size={15} aria-hidden="true" />
           <span>
-            <strong>Demo Environment:</strong> No live Google account is authorized and no external
-            spreadsheet is modified. Confirming an export validates column structure and simulates a
-            Google Sheets v4 write.
+            <strong>Demo Mode:</strong> This preview lets you test the Google Sheets setup step by
+            step. Confirming below is a simulation and <strong>does not modify any real Google Sheet</strong>.
           </span>
         </div>
       </div>
 
-      {/* Step 1: Destination Selection Card */}
       <section className="surface-panel">
         <div className="panel-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <ProviderMark provider="google_sheets" />
             <div>
-              <h2 className="panel-title">1. Google Sheets Destination</h2>
+              <h2 className="panel-title">Send Data to Google Sheets</h2>
               <p className="panel-subtitle">
-                Primary spreadsheet export destination · Ready for Google OAuth 2.0 integration
+                Choose a spreadsheet and tab, preview the exact rows, and confirm
               </p>
             </div>
           </div>
-          <StatusBadge tone="info" label="Selected destination" showDot={false} />
+          <StatusBadge tone="info" label={`${totalRowsToExport} rows selected`} showDot={false} />
         </div>
 
         {metaConnectionMode === 'disconnected' || snapshot.campaigns.length === 0 ? (
           <div className="empty-state">
-            <div className="empty-state-title">Connect a source before configuring an export</div>
+            <div className="empty-state-title">Connect an ad account first</div>
             <div className="empty-state-desc">
-              No active advertising data is currently loaded. Connect Meta Ads (Demo) in Data
-              Sources first so you can preview rows for Google Sheets.
+              No campaign results are currently loaded. Connect Meta Ads (Demo) on the Data Sources
+              screen so you have rows ready to preview.
             </div>
             <button
               type="button"
@@ -136,7 +159,7 @@ export function DestinationsPage({
           </div>
         ) : (
           <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-            {/* Steps 2 & 3: Spreadsheet & Worksheet Configuration */}
+            {/* 1. Spreadsheet & 2. Worksheet */}
             <div
               style={{
                 display: 'grid',
@@ -154,9 +177,9 @@ export function DestinationsPage({
                   gap: 10,
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label style={{ fontSize: 13, fontWeight: 600 }}>
-                    2. Choose or enter spreadsheet
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <label htmlFor="sheet-select" style={{ fontSize: 13, fontWeight: 600 }}>
+                    1. Which spreadsheet?
                   </label>
                   <div className="segmented-control">
                     <button
@@ -165,23 +188,27 @@ export function DestinationsPage({
                       onClick={() => {
                         setInputMode('preset');
                         setWorksheetName(selectedPreset.worksheets[0]);
+                        setReceipt(null);
                       }}
                     >
-                      Sample list
+                      Sample sheets
                     </button>
                     <button
                       type="button"
                       className={`segment-btn ${inputMode === 'custom' ? 'active' : ''}`}
-                      onClick={() => setInputMode('custom')}
+                      onClick={() => {
+                        setInputMode('custom');
+                        setReceipt(null);
+                      }}
                     >
-                      Enter name / ID
+                      Type a name
                     </button>
                   </div>
                 </div>
 
                 {inputMode === 'preset' ? (
                   <select
-                    aria-label="Sample Google Spreadsheet"
+                    id="sheet-select"
                     className="select-control"
                     value={selectedPresetId}
                     onChange={(e) => {
@@ -199,6 +226,7 @@ export function DestinationsPage({
                   </select>
                 ) : (
                   <input
+                    id="sheet-select"
                     type="text"
                     className="input-control"
                     value={customSheetInput}
@@ -206,13 +234,9 @@ export function DestinationsPage({
                       setCustomSheetInput(e.target.value);
                       setReceipt(null);
                     }}
-                    placeholder="Enter spreadsheet title or Google Sheet ID..."
+                    placeholder="Enter spreadsheet name..."
                   />
                 )}
-                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                  In production, Google Picker lists spreadsheets authorized under{' '}
-                  <code>drive.file</code> scope.
-                </div>
               </div>
 
               <div
@@ -226,7 +250,7 @@ export function DestinationsPage({
                 }}
               >
                 <label htmlFor="ws-select" style={{ fontSize: 13, fontWeight: 600 }}>
-                  3. Select worksheet tab
+                  2. Which worksheet tab?
                 </label>
                 {inputMode === 'preset' ? (
                   <select
@@ -254,16 +278,16 @@ export function DestinationsPage({
                       setWorksheetName(e.target.value);
                       setReceipt(null);
                     }}
-                    placeholder="e.g. Meta_November_2026"
+                    placeholder="e.g. November_Results"
                   />
                 )}
-                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                  Column headers are written automatically if the target tab is empty.
+                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                  Column headings are added automatically on the first row.
                 </div>
               </div>
             </div>
 
-            {/* Step 4: Live Data Preview */}
+            {/* 3. Preview Data & Row Count */}
             <div
               style={{
                 border: '1px solid var(--border-default)',
@@ -283,11 +307,16 @@ export function DestinationsPage({
                   flexWrap: 'wrap',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Eye size={15} color="var(--accent-primary)" />
-                  <span style={{ fontSize: 13, fontWeight: 600 }}>
-                    4. Data Preview ({totalRowsToExport} rows ready)
-                  </span>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <Eye size={15} color="var(--accent-primary)" aria-hidden="true" />
+                    <span style={{ fontSize: 13, fontWeight: 600 }}>
+                      3. Preview what will be sent ({totalRowsToExport} rows)
+                    </span>
+                  </div>
+                  <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 2 }}>
+                    Columns included: {includedColumnsLabel}
+                  </div>
                 </div>
 
                 <div className="segmented-control">
@@ -322,11 +351,11 @@ export function DestinationsPage({
                         <th>Campaign</th>
                         <th>Platform</th>
                         <th>Status</th>
-                        <th className="align-right">Spend (INR)</th>
+                        <th className="align-right">Spend</th>
                         <th className="align-right">Impressions</th>
                         <th className="align-right">Clicks</th>
                         <th className="align-right">Leads</th>
-                        <th className="align-right">Cost Per Lead</th>
+                        <th className="align-right">Cost per Lead</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -353,7 +382,7 @@ export function DestinationsPage({
                         <th>Date</th>
                         <th>Campaign</th>
                         <th>Platform</th>
-                        <th className="align-right">Spend (INR)</th>
+                        <th className="align-right">Spend</th>
                         <th className="align-right">Impressions</th>
                         <th className="align-right">Clicks</th>
                         <th className="align-right">Leads</th>
@@ -377,8 +406,7 @@ export function DestinationsPage({
                     <tfoot>
                       <tr>
                         <td colSpan={7} style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
-                          Showing first 6 of {snapshot.filteredDailyRows.length} daily normalized
-                          rows in preview.
+                          Showing first 6 of {snapshot.filteredDailyRows.length} daily rows.
                         </td>
                       </tr>
                     </tfoot>
@@ -387,84 +415,100 @@ export function DestinationsPage({
               </div>
             </div>
 
-            {/* Steps 5 & 6: Export Mode + Confirm */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: 12,
-              }}
-            >
-              {(
-                [
-                  {
-                    id: 'upsert' as const,
-                    title: 'Update & Append (Upsert)',
-                    desc: 'Updates matching campaign/date rows in place without creating duplicates.',
-                  },
-                  {
-                    id: 'append' as const,
-                    title: 'Append Snapshot Rows',
-                    desc: 'Adds rows to the bottom of the worksheet as a point-in-time snapshot.',
-                  },
-                  {
-                    id: 'replace_tab' as const,
-                    title: 'Replace Worksheet Tab',
-                    desc: 'Clears mapped columns on the target tab and writes the fresh dataset.',
-                  },
-                ] as const
-              ).map((option) => {
-                const selected = exportMode === option.id;
-                return (
-                  <label
-                    key={option.id}
-                    style={{
-                      padding: '12px 14px',
-                      borderRadius: 'var(--radius-md)',
-                      border: `1px solid ${
-                        selected ? 'var(--accent-primary)' : 'var(--border-default)'
-                      }`,
-                      background: selected ? 'var(--bg-surface-selected)' : 'var(--bg-surface)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 4,
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <input
-                        type="radio"
-                        name="exportMode"
-                        checked={selected}
-                        onChange={() => {
-                          setExportMode(option.id);
-                          setReceipt(null);
-                        }}
-                      />
-                      <span style={{ fontWeight: 600, fontSize: 13 }}>5. {option.title}</span>
-                    </div>
-                    <span style={{ fontSize: 12, color: 'var(--text-muted)', paddingLeft: 22 }}>
-                      {option.desc}
-                    </span>
-                  </label>
-                );
-              })}
+            {/* 4. How rows should be written */}
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 8 }}>
+                4. How should rows be updated when you send again?
+              </div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                  gap: 12,
+                }}
+              >
+                {(
+                  [
+                    {
+                      id: 'upsert' as const,
+                      title: 'Update existing & add new (Recommended)',
+                      desc: 'Updates matching campaign/date rows in place so you never get duplicates.',
+                    },
+                    {
+                      id: 'append' as const,
+                      title: 'Add new rows at the bottom',
+                      desc: 'Keeps earlier rows as they are and adds this batch underneath.',
+                    },
+                    {
+                      id: 'replace_tab' as const,
+                      title: 'Replace entire worksheet tab',
+                      desc: 'Clears previous rows in this tab and writes only this fresh set.',
+                    },
+                  ] as const
+                ).map((option) => {
+                  const selected = exportMode === option.id;
+                  return (
+                    <label
+                      key={option.id}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: 'var(--radius-md)',
+                        border: `1px solid ${
+                          selected ? 'var(--accent-primary)' : 'var(--border-default)'
+                        }`,
+                        background: selected ? 'var(--bg-surface-selected)' : 'var(--bg-surface)',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 4,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <input
+                          type="radio"
+                          name="exportMode"
+                          checked={selected}
+                          onChange={() => {
+                            setExportMode(option.id);
+                            setReceipt(null);
+                          }}
+                        />
+                        <span style={{ fontWeight: 600, fontSize: 13 }}>{option.title}</span>
+                      </div>
+                      <span style={{ fontSize: 12, color: 'var(--text-muted)', paddingLeft: 22 }}>
+                        {option.desc}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
             </div>
 
+            {/* 5. Clear Summary Before Confirming */}
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: 12,
-                paddingTop: 6,
-                borderTop: '1px solid var(--border-subtle)',
+                padding: '12px 14px',
+                background: 'var(--bg-surface-subtle)',
+                border: '1px solid var(--border-default)',
+                borderRadius: 'var(--radius-md)',
                 flexWrap: 'wrap',
               }}
             >
               <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                Target: <strong>{resolvedSpreadsheetName}</strong> →{' '}
-                <code>{worksheetName || 'Sheet1'}</code> ({totalRowsToExport} rows)
+                <div>
+                  <strong>Ready to simulate:</strong> Sending{' '}
+                  <strong>{totalRowsToExport} rows</strong> to{' '}
+                  <strong>{resolvedSpreadsheetName}</strong> → tab{' '}
+                  <code>{worksheetName || 'Sheet1'}</code>
+                </div>
+                <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>
+                  Method: {MODE_LABELS[exportMode]} · Simulation only (no real Google Sheet is
+                  changed)
+                </div>
               </div>
 
               <button
@@ -472,37 +516,38 @@ export function DestinationsPage({
                 className="btn btn-primary"
                 onClick={handleConfirmSimulatedExport}
               >
-                <Play size={13} />
-                <span>6. Confirm Simulated Export</span>
+                <Play size={13} aria-hidden="true" />
+                <span>Confirm Simulated Export</span>
               </button>
             </div>
 
             {receipt && (
               <div
                 role="status"
+                aria-live="polite"
                 style={{
                   padding: '12px 16px',
                   borderRadius: 'var(--radius-md)',
-                  border: '1px solid var(--status-warning-border)',
-                  background: 'var(--status-warning-bg)',
-                  color: 'var(--status-warning-fg)',
+                  border: '1px solid var(--status-success-border)',
+                  background: 'var(--status-success-bg)',
+                  color: 'var(--status-success-fg)',
                   display: 'flex',
                   alignItems: 'flex-start',
                   gap: 10,
                   fontSize: 13,
                 }}
               >
-                <CheckCircle2 size={17} style={{ marginTop: 2, flexShrink: 0 }} />
+                <CheckCircle2 size={17} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />
                 <div>
                   <div style={{ fontWeight: 600 }}>
-                    Simulated Export Validated ({receipt.completedAtLabel} · Demo Mode Only)
+                    Simulated Export Completed at {receipt.completedAtLabel} (Demo Mode)
                   </div>
                   <div style={{ marginTop: 2 }}>
-                    Prepared <strong>{receipt.rowCount} rows</strong> for{' '}
-                    <strong>{receipt.spreadsheetName}</strong> (tab{' '}
-                    <code>{receipt.worksheetName}</code>) using <strong>{receipt.exportMode}</strong>{' '}
-                    mode. Because Google OAuth is not yet connected, no live Google Sheet was
-                    updated.
+                    Checked <strong>{receipt.rowCount} rows</strong> for{' '}
+                    <strong>{receipt.spreadsheetName}</strong> (worksheet{' '}
+                    <code>{receipt.worksheetName}</code>) using{' '}
+                    <strong>{MODE_LABELS[receipt.exportMode]}</strong>. Because this is a demo
+                    simulation, no live Google Sheet was modified.
                   </div>
                 </div>
               </div>
@@ -511,18 +556,16 @@ export function DestinationsPage({
         )}
       </section>
 
-      {/* Secondary Planned Destination Note */}
       <section className="surface-panel" style={{ background: 'var(--bg-surface-subtle)' }}>
         <div className="panel-header" style={{ borderBottom: 'none' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <FileSpreadsheet size={18} color="var(--text-muted)" />
+            <FileSpreadsheet size={18} color="var(--text-muted)" aria-hidden="true" />
             <div>
               <div className="panel-title" style={{ fontSize: 13.5 }}>
-                Direct CSV Download Available Today
+                Want a real file you can open in Excel right now?
               </div>
               <div className="panel-subtitle">
-                Need a local spreadsheet file during your demo? Visit Reports to download the sample
-                Acme Digital CSV directly.
+                Go to Reports to download a clean CSV file of these results onto your computer.
               </div>
             </div>
           </div>
@@ -531,7 +574,7 @@ export function DestinationsPage({
             className="btn btn-sm"
             onClick={() => onNavigate('reports')}
           >
-            Open Reports
+            Go to Reports
           </button>
         </div>
       </section>
